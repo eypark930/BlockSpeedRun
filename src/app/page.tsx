@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { BiomePanorama } from "@/components/biome-panorama";
 import { BlockImage } from "@/components/block-image";
 import { Pager } from "@/components/pager";
+import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
+import type { SeedType } from "@/db/schema";
 import { getPopularRecords, getSiteStats, listBlocksPage, listCategories } from "@/lib/queries";
 import { displayName } from "@/lib/session";
 import { formatTime, splitTime } from "@/lib/time";
@@ -19,6 +21,11 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
       <BiomePanorama>
         <h1>Minecraft Item Speedruns</h1>
         <p>Race to obtain any Minecraft block or item. Submit your times, compete on leaderboards, and become the fastest.</p>
+        <div className="hero-seed">
+          <Suspense>
+            <SeedToggle searchParams={searchParams} />
+          </Suspense>
+        </div>
       </BiomePanorama>
       <Suspense fallback={<p className="muted">Loading items…</p>}>
         <BlockBrowser searchParams={searchParams} />
@@ -27,11 +34,37 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
   );
 }
 
+/**
+ * Picks which seed type the page shows. Keeps the current search and category, but not the page
+ * number: each seed type orders the list differently.
+ */
+async function SeedToggle({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
+  const sp = await searchParams;
+  const seedType = parseSeedType(sp.seed);
+  const href = (seed: SeedType) => {
+    const params = new URLSearchParams();
+    for (const key of ["q", "category", "tab"]) {
+      const value = sp[key];
+      if (typeof value === "string" && value) params.set(key, value);
+    }
+    if (seed === "set") params.set("seed", seed);
+    return params.size ? `/?${params}` : "/";
+  };
+  return (
+    <>
+      <span className="hero-seed-label">World record times</span>
+      <SeedTabs basePath="/" current={seedType} hrefs={{ random: href("random"), set: href("set") }} scroll={false} />
+    </>
+  );
+}
+
 async function BlockBrowser({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const category = typeof sp.category === "string" ? sp.category : "";
   const requestedPage = typeof sp.page === "string" ? Number(sp.page) : 1;
+  const seedType = parseSeedType(sp.seed);
+  const seedLabel = seedType === "random" ? "Random Seed" : "Set Seed";
   // The home page opens on the most popular items; a search, "All" or a category shows the full
   // list, most popular first, in pages.
   const popular = !category && !q && sp.tab !== "all";
@@ -42,6 +75,7 @@ async function BlockBrowser({ searchParams }: Pick<PageProps<"/">, "searchParams
     listBlocksPage({
       q: q || undefined,
       category: category || undefined,
+      seedType,
       page: popular ? 1 : requestedPage,
       pageSize: popular ? POPULAR_COUNT : PAGE_SIZE,
     }),
@@ -57,10 +91,12 @@ async function BlockBrowser({ searchParams }: Pick<PageProps<"/">, "searchParams
     if (cat) params.set("category", cat);
     else if (!q) params.set("tab", "all");
     if (p > 1) params.set("page", String(p));
+    if (seedType === "set") params.set("seed", seedType);
     return `/?${params}${hash}`;
   };
+  const blockHref = (id: string) => `/blocks/${id}${seedType === "set" ? "?seed=set" : ""}`;
   const tabs = [
-    { key: "popular", label: "Popular", href: "/", current: popular },
+    { key: "popular", label: "Popular", href: seedType === "set" ? "/?seed=set" : "/", current: popular },
     { key: "all", label: "All", href: listHref(""), current: !popular && !category },
     ...categories.map((c) => ({ key: c.id, label: c.name, href: listHref(c.name), current: category === c.name })),
   ];
@@ -83,6 +119,7 @@ async function BlockBrowser({ searchParams }: Pick<PageProps<"/">, "searchParams
             <input type="search" name="q" defaultValue={q} placeholder="Search items, like Diamond or Oak Log" />
           </label>
           {category && <input type="hidden" name="category" value={category} />}
+          {seedType === "set" && <input type="hidden" name="seed" value={seedType} />}
           <button type="submit" className="btn-primary">Search</button>
         </form>
         <p className="faint">
@@ -97,12 +134,12 @@ async function BlockBrowser({ searchParams }: Pick<PageProps<"/">, "searchParams
         </nav>
       </div>
 
-      {popular && blocks.length > 0 && <Podium items={blocks.slice(0, PODIUM_SIZE)} />}
+      {popular && blocks.length > 0 && <Podium items={blocks.slice(0, PODIUM_SIZE)} seedType={seedType} blockHref={blockHref} />}
       {blocks.length === 0 ? (
         popular ? (
           <div className="panel stack-sm">
-            <h2>No runs yet</h2>
-            <p className="muted">Once players submit runs, the most popular items show up here.</p>
+            <h2>No {seedLabel} runs yet</h2>
+            <p className="muted">Once players submit {seedLabel} runs, the most popular items show up here.</p>
             <Link className="link" href={listHref("")}>Browse all items</Link>
           </div>
         ) : (
@@ -120,7 +157,7 @@ async function BlockBrowser({ searchParams }: Pick<PageProps<"/">, "searchParams
               <li key={b.id} className={`item-tile ${hasWr ? "has-wr" : "is-open"}`}>
                 <BlockImage src={b.imageUrl} name={b.name} size="md" />
                 <div className="item-body">
-                  <h2><Link href={`/blocks/${b.id}`}>{b.name}</Link></h2>
+                  <h2><Link href={blockHref(b.id)}>{b.name}</Link></h2>
                   <div className="item-time-row">
                     {split ? (
                       <>
@@ -145,7 +182,7 @@ async function BlockBrowser({ searchParams }: Pick<PageProps<"/">, "searchParams
       {blocks.length > 0 &&
         (popular ? (
           <div className="pager">
-            <p className="pager-summary">The {blocks.length} items with the most runs</p>
+            <p className="pager-summary">Top {blocks.length} by {seedLabel} submissions</p>
             <Link className="btn" href={listHref("")}>
               Browse all {stats.blocks.toLocaleString()} items <ChevronRight size={16} aria-hidden />
             </Link>
@@ -160,8 +197,8 @@ async function BlockBrowser({ searchParams }: Pick<PageProps<"/">, "searchParams
 
 type Items = Awaited<ReturnType<typeof listBlocksPage>>["items"];
 
-async function Podium({ items }: { items: Items }) {
-  const records = await getPopularRecords(items.map((item) => item.id));
+async function Podium({ items, seedType, blockHref }: { items: Items; seedType: SeedType; blockHref: (id: string) => string }) {
+  const records = await getPopularRecords(items.map((item) => item.id), seedType);
   return (
     <section className="stack" aria-labelledby="popular-title">
       <h2 id="popular-title">Most popular runs</h2>
@@ -176,8 +213,8 @@ async function Podium({ items }: { items: Items }) {
               </div>
               <BlockImage src={item.imageUrl} name={item.name} />
               <div className="item-body">
-                <h3><Link href={`/blocks/${item.id}`}>{item.name}</Link></h3>
-                {record && (
+                <h3><Link href={blockHref(item.id)}>{item.name}</Link></h3>
+                {record ? (
                   <>
                     <div className="item-time-row">
                       <span className="time">{formatTime(record.timeMs)}</span>
@@ -185,6 +222,10 @@ async function Podium({ items }: { items: Items }) {
                     </div>
                     <span className="muted">by {displayName(record, record.playerName)}</span>
                   </>
+                ) : (
+                  <div className="item-time-row">
+                    <span className="open-wr">OPEN WR &rarr;</span>
+                  </div>
                 )}
               </div>
             </li>
