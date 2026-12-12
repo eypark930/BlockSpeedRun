@@ -42,7 +42,8 @@ yarn-error.log*
 next-env.d.ts
 
 # local database and uploaded files
-/data
+/data/*
+!/data/demo.db
 /public/uploads
 /public/sprites
 

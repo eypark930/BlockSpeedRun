@@ -16,10 +16,10 @@ the visual design is deliberately bare (wireframe CSS in `src/app/globals.css`) 
 ```bash
 npm install
 cp .env.example .env          # then set BETTER_AUTH_SECRET (npx @better-auth/cli secret)
-npm run db:migrate            # creates data/local.db
-npm run db:seed               # categories, every obtainable Minecraft item, placeholder rules/tips
 npm run dev                   # http://localhost:3000
 ```
+
+The first `npm run dev` creates `data/local.db` from `data/demo.db`, the committed demo database: every item, the 14 categories and the runs imported from the old site, with no accounts. If you already have a `data/local.db`, run `npm run db:demo` to replace it (it keeps a `.bak` copy). To start from an empty database instead, run `npm run db:migrate` and `npm run db:seed` before the first `npm run dev`.
 
 Sign up on `/login`, then make yourself an admin:
 
@@ -37,6 +37,8 @@ npm run make-admin -- you@example.com
 | `npm run db:studio` | Browse the database |
 | `npm run db:seed` | Seed categories, every obtainable item in `scripts/catalog.json` (Minecraft 26.4) and settings (safe to re-run) |
 | `npm run db:seed -- --demo` | Also add fake `demo_…` players and runs, for local design work only |
+| `npm run db:demo` | Replace `data/local.db` with the committed demo database (backs up the old one to `.bak`) |
+| `npm run db:snapshot` | Write `data/demo.db` from `data/local.db`, keeping items, categories, runs and settings and dropping every account; commit it to update the demo |
 | `npm run db:categories` | Put every block in its catalog category and set up the 14 category tabs (run after an import or a category change) |
 | `npm run sprites` | Copy Minecraft item icons into `public/sprites` (runs before dev and build) |
 | `npm run make-admin -- <email>` | Give an account the admin role |
