@@ -1053,8 +1053,6 @@ class MinecraftBiomeBanner {
     drawBuriedOre(buf, 11 * TILE, 15 * TILE, 'coal');
     drawBuriedOre(buf, 21 * TILE, 15 * TILE, 'gold');
     drawBuriedOre(buf, 35 * TILE, 14 * TILE, 'emerald');
-    drawBuriedOre(buf, 51 * TILE, 14 * TILE, 'amethyst');
-    drawBuriedOre(buf, 57 * TILE, 15 * TILE, 'amethyst');
 
     // 4. Carve the Torch-Lit Underground Mineshaft (beneath Cherry Grove)
     drawUndergroundMineshaft(buf);

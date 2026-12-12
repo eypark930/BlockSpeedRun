@@ -7,7 +7,7 @@ import MinecraftBiomeBanner from "@/lib/biome-panorama";
 const W = MinecraftBiomeBanner.WIDTH;
 const H = MinecraftBiomeBanner.HEIGHT;
 /** Scene pixels it takes the ground to dissolve into the page. */
-const FADE_ROWS = 24;
+const FADE_ROWS = 12;
 /** The page background (--bg), which the ground fades into. */
 const PAGE_BG: [number, number, number] = [19, 22, 27];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];

@@ -104,6 +104,26 @@ export async function getAllBlockIdsAndNames() {
 
 // ---------- Runs ----------
 
+/** Match the home grid's fastest verified time across both seed types. */
+export function getPopularRecords(blockIds: string[]) {
+  const ranked = db
+    .select({
+      blockId: run.blockId,
+      timeMs: run.timeMs,
+      playerName: run.playerName,
+      username: user.username,
+      name: user.name,
+      place: sql<number>`row_number() over (
+        partition by ${run.blockId} order by ${run.timeMs}, ${run.createdAt}, ${run.id}
+      )`.as("place"),
+    })
+    .from(run)
+    .leftJoin(user, eq(user.id, run.userId))
+    .where(and(eq(run.status, "verified"), inArray(run.blockId, blockIds)))
+    .as("ranked");
+  return db.select().from(ranked).where(eq(ranked.place, 1));
+}
+
 /** Every verified run on a block for one seed type, fastest first (players can appear more than once). */
 export function getBlockLeaderboard(blockId: string, seedType: SeedType) {
   return db
