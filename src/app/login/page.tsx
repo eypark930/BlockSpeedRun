@@ -9,7 +9,7 @@ export default function LoginPage() {
   return (
     <div className="stack-lg auth-page">
       <div className="stack-sm" style={{ justifyItems: "center", textAlign: "center" }}>
-        <span className="slot slot-md"><img src="/sprites/grass_block.png" alt="" /></span>
+        <span className="slot slot-md"><img src="/sprites/clock.png" alt="" /></span>
         <h1>Log in to BlockSpeedRun</h1>
         <p className="muted">Submit runs, follow players and chase world records.</p>
       </div>
