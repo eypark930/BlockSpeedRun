@@ -347,7 +347,7 @@ export async function updateProfile(_: FormState, formData: FormData): Promise<F
   const file = formData.get("avatar");
   if (file instanceof File && file.size > 0) {
     try {
-      image = await saveImage(file, "avatars", me.id);
+      image = await saveImage(file, "avatars");
     } catch (e) {
       return { error: (e as Error).message };
     }
@@ -487,7 +487,7 @@ const blockSchema = z.object({
 });
 
 export async function saveBlock(_: FormState, formData: FormData): Promise<FormState> {
-  const admin = await requireAdmin();
+  await requireAdmin();
   const parsed = blockSchema.safeParse(fields(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
   const { id, ...values } = parsed.data;
@@ -495,7 +495,7 @@ export async function saveBlock(_: FormState, formData: FormData): Promise<FormS
   const file = formData.get("image");
   if (file instanceof File && file.size > 0) {
     try {
-      values.imageUrl = await saveImage(file, "blocks", admin.id);
+      values.imageUrl = await saveImage(file, "blocks");
     } catch (e) {
       return { error: (e as Error).message };
     }
