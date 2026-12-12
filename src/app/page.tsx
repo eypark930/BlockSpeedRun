@@ -1,6 +1,7 @@
 import { Search } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
+import { BiomePanorama } from "@/components/biome-panorama";
 import { BlockImage } from "@/components/block-image";
 import { getSiteStats, listBlocks, listCategories } from "@/lib/queries";
 import { formatTime } from "@/lib/time";
@@ -8,10 +9,10 @@ import { formatTime } from "@/lib/time";
 export default function HomePage({ searchParams }: PageProps<"/">) {
   return (
     <div className="stack-lg">
-      <section className="page-intro">
+      <BiomePanorama>
         <h1>Minecraft Item Speedruns</h1>
         <p>Race to obtain any Minecraft block or item. Submit your times, compete on leaderboards, and become the fastest.</p>
-      </section>
+      </BiomePanorama>
       <Suspense fallback={<p className="muted">Loading items…</p>}>
         <BlockBrowser searchParams={searchParams} />
       </Suspense>
