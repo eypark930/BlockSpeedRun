@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Timer mod" };
  * The BlockSpeedRun Timer mod (github.com/eypark930/BlockSpeedRunMod). When a new version is
  * released, update MOD_VERSION and MINECRAFT_VERSION; the jar link follows the release's file name.
  */
-const MOD_VERSION = "1.1.0";
+const MOD_VERSION = "1.2.0";
 const MINECRAFT_VERSION = "26.4";
 const REPO_URL = "https://github.com/eypark930/BlockSpeedRunMod";
 const JAR_URL = `${REPO_URL}/releases/download/v${MOD_VERSION}/blockspeedrun-timer-${MOD_VERSION}.jar`;
