@@ -34,7 +34,7 @@ BlockSpeedRun hosts a leaderboard for obtaining any Minecraft block or item. Pla
 ## Capabilities and Constraints
 
 - Rebuilt from an earlier Base44 app at blockspeedrun.com; old URLs (`/BlockLeaderboard?id=…`, `/Feed`, etc.) must keep redirecting to the new pages, and imported records keep their original ids.
-- Stack: Next.js 16 (App Router, Cache Components), Drizzle with libSQL/SQLite, Better Auth (email and password, Google and Discord when configured). See README.md.
+- Stack: Next.js 16 (App Router) on Cloudflare Workers, Drizzle with libSQL/SQLite (Turso in production), Better Auth (email and password, Google and Discord when configured). See README.md.
 - Run statuses: verified (public), flagged (reported, hidden pending review), rejected.
 - Times are stored in milliseconds and shown as `s.mmm`, `m:ss.mmm` or `h:mm:ss.mmm`.
 - Open decisions: production hosting (database, image storage, OAuth keys); password reset and email verification (need an email provider).

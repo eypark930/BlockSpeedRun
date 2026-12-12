@@ -33,5 +33,8 @@ export const auth = betterAuth({
       username: { type: "string", required: false, unique: true, input: false },
     },
   },
+  // Rate limits are per client IP. Cloudflare sends it as cf-connecting-ip (and clients can't
+  // forge that header through Cloudflare); without it every visitor would share one limit.
+  advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] } },
   plugins: [nextCookies()],
 });

@@ -6,8 +6,9 @@ the visual design is deliberately bare (wireframe CSS in `src/app/globals.css`) 
 
 ## Stack
 
-- **Next.js 16** (App Router, Server Components, Server Actions, Cache Components)
+- **Next.js 16** (App Router, Server Components, Server Actions). Cache Components is off until the Cloudflare adapter supports it (see `next.config.ts`)
 - **Drizzle ORM + libSQL**: a SQLite file locally; point `DATABASE_URL` at Turso (or any libSQL server) in production
+- **Cloudflare Workers** hosting through `@opennextjs/cloudflare`, with uploads in R2 (see [Deploying to Cloudflare](#deploying-to-cloudflare))
 - **Better Auth**: email and password, plus Google and Discord once their keys are set
 - **Tailwind CSS 4** is installed for the redesign
 
@@ -32,6 +33,8 @@ npm run make-admin -- you@example.com
 | Script | What it does |
 | --- | --- |
 | `npm run dev` / `build` / `start` | Next.js dev server, production build, production server |
+| `npm run preview` | Build the Cloudflare Worker and run it locally at http://localhost:8787 (needs a `.dev.vars`, see below) |
+| `npm run deploy` | Build the Cloudflare Worker and deploy it (see [Deploying to Cloudflare](#deploying-to-cloudflare)) |
 | `npm run db:generate` | Write a migration after changing `src/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations |
 | `npm run db:studio` | Browse the database |
@@ -69,7 +72,7 @@ The header also has the Discord link (`NEXT_PUBLIC_DISCORD_INVITE_URL`), the BET
 - **World record** = the fastest verified run on a block for a seed type (ties go to the earlier run). Leaderboards list every verified run, so a player can appear more than once.
 - **Run counts and best times** are computed from verified runs, not stored, so they can't drift.
 - **Notifications**: followers get one when a player submits a run; players get one when someone follows them.
-- **Uploads** (block images, profile pictures) go to `public/uploads` via `src/lib/storage.ts`. Swap that one function for object storage (S3, R2, Vercel Blob…) before deploying somewhere without a persistent disk.
+- **Uploads** (block images, profile pictures) go through `src/lib/storage.ts`: to the `UPLOADS` R2 bucket on Cloudflare, served at `/uploads/...` by `src/app/uploads/[...key]/route.ts`, and to `public/uploads` under `npm run dev` / `start`.
 
 ### Code map
 
@@ -84,7 +87,7 @@ scripts/          seed, make-admin, import-base44
 drizzle/          SQL migrations
 ```
 
-Pages read the session or the URL, so each page renders its data inside a `<Suspense>` boundary (Cache Components). Mutations call `revalidatePath("/", "layout")`.
+Pages read the session or the URL, so every page renders on request, with its data inside a `<Suspense>` boundary so the page streams. Mutations call `revalidatePath("/", "layout")`.
 
 ## Moving data over from Base44
 
@@ -95,8 +98,64 @@ Pages read the session or the URL, so each page renders its data inside a `<Susp
 
 Ids are preserved. Runs are linked to players by the email in `created_by`. Imported players have no password here: they sign in with Google or Discord on the same email and their account is linked automatically. Notifications are not imported. Block images keep pointing at their Base44 URLs until you re-upload them.
 
+## Deploying to Cloudflare
+
+The site runs as a Cloudflare Worker named `blockspeedrun`, built by [`@opennextjs/cloudflare`](https://opennext.js.org/cloudflare). `wrangler.jsonc` holds the Worker settings, and `open-next.config.ts` the adapter's.
+
+| Piece | Where it lives in production |
+| --- | --- |
+| Pages, Server Actions, auth | The Worker |
+| Static files (`/_next/static`, `/sprites`) | Workers static assets |
+| Database | Turso (libSQL). Workers have no disk, so `file:` databases don't work there |
+| Uploads | R2 bucket `blockspeedrun-uploads` |
+| Next.js page cache | R2 bucket `blockspeedrun-opennext-cache` |
+
+### One-time setup
+
+1. **Database.** Create a Turso database from the demo data with the [Turso CLI](https://docs.turso.tech/cli/installation) (on Windows it runs in WSL), then get its URL and a token:
+   ```bash
+   turso db create blockspeedrun --from-file data/demo.db
+   turso db show blockspeedrun --url
+   turso db tokens create blockspeedrun
+   ```
+   The repo's scripts work against it when `DATABASE_URL` and `DATABASE_AUTH_TOKEN` point at it, for example `npm run db:migrate` after a schema change, or `npm run make-admin -- you@example.com` once you've signed up on the live site.
+2. **Cloudflare account and buckets.** Sign in, then create the two R2 buckets:
+   ```bash
+   npx wrangler login
+   npx wrangler r2 bucket create blockspeedrun-uploads
+   npx wrangler r2 bucket create blockspeedrun-opennext-cache
+   ```
+3. **Secrets.** Set each one with `npx wrangler secret put <NAME>` (it asks for the value), or in the dashboard under the Worker's **Settings → Variables and Secrets**:
+   - `DATABASE_URL` (the `libsql://…` URL) and `DATABASE_AUTH_TOKEN`
+   - `BETTER_AUTH_SECRET`: a new one for production (`npx @better-auth/cli secret`)
+   - `BETTER_AUTH_URL`: `https://blockspeedrun.com`
+   - Optional: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`. Add `https://blockspeedrun.com/api/auth/callback/google` and `…/callback/discord` as redirect URLs in those apps.
+4. **Domain.** Once the domain's DNS is on Cloudflare and the Worker is deployed, open the Worker's **Settings → Domains & Routes → Add → Custom domain** and add `blockspeedrun.com` and `www.blockspeedrun.com`. If Cloudflare reports an existing record, delete the old one (it points at the Base44 site); that is the moment the domain switches over.
+
+### Deploying
+
+The recommended way is **Workers Builds**, which deploys on every push to `main`: in the Cloudflare dashboard, open **Workers & Pages → Create → Import a repository**, pick this repository, and set:
+- Build command: `npx opennextjs-cloudflare build`
+- Deploy command: `npx opennextjs-cloudflare deploy`
+- Build variable: `NEXT_PUBLIC_DISCORD_INVITE_URL` (it's written into the page at build time)
+
+Building there is better than building on your own computer for two reasons. OpenNext warns that it isn't fully supported on Windows. And the build copies the values in your local `.env` into the Worker as defaults for any variable that isn't set as a secret, which would upload your development secrets.
+
+To deploy from your own computer anyway, run `npm run deploy` after setting every secret above.
+
+### Trying the Worker locally
+
+`npm run preview` builds the Worker and runs it at http://localhost:8787 with local R2 buckets. Put its settings in a `.dev.vars` file (gitignored; see `.dev.vars.example`). The Worker can't open `data/local.db` directly, so point `DATABASE_URL` at a libSQL server: a Turso database for testing, or `turso dev --db-file data/local.db`, which serves the local file at http://127.0.0.1:8080.
+
+### Notes
+
+- **Plan.** The Worker fits the free plan's size limit (about 1.9 MB compressed), but signing in hashes the password, which likely takes more CPU time than the free plan's 10 ms per request. Plan on Workers Paid ($5 a month).
+- **Cache Components is off** (`next.config.ts`): the adapter doesn't support it yet, and pages came out stuck on their loading placeholders. Every page renders on request instead. Turn it back on, with `partialPrefetching: true`, once [opennextjs-cloudflare#1318](https://github.com/opennextjs/opennextjs-cloudflare/pull/1318) ships.
+- **The legacy redirects in `src/proxy.ts`** run on the adapter's experimental Node.js middleware support. They worked in the local preview; check `/Feed` and `/BlockLeaderboard?id=…` after each adapter upgrade.
+- **Rate limiting** of sign-in reads the visitor's IP from Cloudflare's `cf-connecting-ip` header (`src/lib/auth.ts`).
+
 ## Not built yet
 
 - The visual design (next step, with the Impeccable skill), including the Lucky Spin wheel animation
 - Password reset and email verification (need an email provider)
-- Production hosting choice: database (Turso), upload storage and OAuth app keys
+- Production OAuth app keys for Google and Discord
