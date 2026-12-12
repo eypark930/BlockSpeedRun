@@ -32,7 +32,7 @@ npm run make-admin -- you@example.com
 
 | Script | What it does |
 | --- | --- |
-| `npm run dev` / `build` / `start` | Next.js dev server, production build, production server |
+| `npm run dev` / `build` / `start` | Next.js dev server (applies new migrations to the local database first), production build, production server |
 | `npm run preview` | Build the Cloudflare Worker and run it locally at http://localhost:8787 (needs a `.dev.vars`, see below) |
 | `npm run deploy` | Build the Cloudflare Worker and deploy it (see [Deploying to Cloudflare](#deploying-to-cloudflare)) |
 | `npm run db:generate` | Write a migration after changing `src/db/schema.ts` |
@@ -54,13 +54,20 @@ npm run make-admin -- you@example.com
 | Route | Old Base44 URL | Purpose |
 | --- | --- | --- |
 | `/` | `/Home` | Stats, search, category tabs, block grid with world-record times |
+| `/submit` | | Pick an item, then submit a run (also possible from each item page) |
 | `/blocks/[id]` | `/BlockLeaderboard?id=` | Block leaderboard by seed type (random / set), submit a run |
-| `/runs/[id]` | `/RunDetails?id=` | Video, run details, rank, comments, report, admin verify/reject/delete |
+| `/runs/[id]` | `/RunDetails?id=` | Video (YouTube, Twitch, Streamable or a video file), run details, rank, comments, report; admins see report reasons and verify, reject (with a reason) or delete |
+| `/runs/[id]/edit` | | The runner (or an admin) edits a run |
 | `/feed` | `/Feed` | Newest world records across all blocks |
-| `/players` | `/PlayerLeaderboard` | Players ranked by world records held (combined / random / set) |
-| `/profile/[id]`, `/profile`, `/profile/edit` | `/Profile?id=` | Profile, personal bests, follow; edit username, name, picture |
+| `/players` | `/PlayerLeaderboard` | Players ranked by world records held (combined / random / set), player search |
+| `/profile/[id]`, `/profile`, `/profile/edit` | `/Profile?id=` | Profile, bio, personal bests, followers and following, the owner's hidden runs, follow; edit username, name, bio, picture |
+| `/settings` | | Change password, link Google/Discord, delete account |
+| `/forgot-password`, `/reset-password` | | Password reset by email |
 | `/rules`, `/tips` (+ `/edit`) | `/Rules`, `/Tips` | Admin-editable site copy |
-| `/admin`, `/admin/blocks`, `/admin/categories` | `/ManageRuns` | Review flagged runs; manage blocks and categories |
+| `/admin` | `/ManageRuns` | Review queue: reported runs with their report reasons, search, bulk verify/reject |
+| `/admin/users` | | Players: search, make or remove admins, ban (optionally hiding their runs), lift bans, restore runs, log out everywhere, delete |
+| `/admin/blocks`, `/admin/categories` | | Manage items and categories |
+| `/uploads/…` | | Serves uploaded images from R2 (`/media/[id]` serves any kept in the `upload` table) |
 | `/login` | | Log in or sign up |
 
 The old URLs redirect to the new ones (`src/proxy.ts`), so existing links keep working once data is imported with its original ids.
@@ -71,8 +78,10 @@ The header also has the Discord link (`NEXT_PUBLIC_DISCORD_INVITE_URL`), the BET
 - **Runs publish immediately** as `verified`, as on the old site. A report sets a run to `flagged`, which hides it from leaderboards until an admin verifies or rejects it in Manage.
 - **World record** = the fastest verified run on a block for a seed type (ties go to the earlier run). Leaderboards list every verified run, so a player can appear more than once.
 - **Run counts and best times** are computed from verified runs, not stored, so they can't drift.
-- **Notifications**: followers get one when a player submits a run; players get one when someone follows them.
-- **Uploads** (block images, profile pictures) go through `src/lib/storage.ts`: to the `UPLOADS` R2 bucket on Cloudflare, served at `/uploads/...` by `src/app/uploads/[...key]/route.ts`, and to `public/uploads` under `npm run dev` / `start`.
+- **Notifications**: followers get one when a player submits a run; players get one when someone follows them, comments on their run or takes their world record, and when an admin rejects or restores their run.
+- **Moderation**: a report hides a run until an admin decides. A rejection can carry a reason, which the runner sees on the run and on their profile. Banned players can't log in (Better Auth admin plugin); a ban can also hide all of their runs.
+- **Accounts**: email and password (username chosen at sign-up, unique ignoring case), plus Google and Discord when configured. Password reset emails go through Resend when `RESEND_API_KEY` is set and are printed to the server log otherwise.
+- **Uploads** (block images, profile pictures, up to 2 MB) go through `src/lib/storage.ts`: to the `UPLOADS` R2 bucket on Cloudflare, served at `/uploads/...` by `src/app/uploads/[...key]/route.ts`, and to `public/uploads` under `npm run dev` / `start`.
 
 ### Code map
 
@@ -129,6 +138,8 @@ The site runs as a Cloudflare Worker named `blockspeedrun`, built by [`@opennext
    - `DATABASE_URL` (the `libsql://…` URL) and `DATABASE_AUTH_TOKEN`
    - `BETTER_AUTH_SECRET`: a new one for production (`npx @better-auth/cli secret`)
    - `BETTER_AUTH_URL`: `https://blockspeedrun.com`
+   - `RESEND_API_KEY` and `EMAIL_FROM` (from [Resend](https://resend.com), after verifying the domain there) so password reset emails are sent. Without them the reset link is only written to the Worker's log, so players can't reset a password.
+   - Optional: `BETTER_AUTH_TRUSTED_ORIGINS`, only if the site is also served from an address other than `BETTER_AUTH_URL`.
    - Optional: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`. Add `https://blockspeedrun.com/api/auth/callback/google` and `…/callback/discord` as redirect URLs in those apps.
 4. **Domain.** Once the domain's DNS is on Cloudflare and the Worker is deployed, open the Worker's **Settings → Domains & Routes → Add → Custom domain** and add `blockspeedrun.com` and `www.blockspeedrun.com`. If Cloudflare reports an existing record, delete the old one (it points at the Base44 site); that is the moment the domain switches over.
 
@@ -142,6 +153,8 @@ The recommended way is **Workers Builds**, which deploys on every push to `main`
 Building there is better than building on your own computer for two reasons. OpenNext warns that it isn't fully supported on Windows. And the build copies the values in your local `.env` into the Worker as defaults for any variable that isn't set as a secret, which would upload your development secrets.
 
 To deploy from your own computer anyway, run `npm run deploy` after setting every secret above.
+
+Deploys don't run migrations. Before merging a change that adds one, run `npm run db:migrate` with `DATABASE_URL` and `DATABASE_AUTH_TOKEN` pointing at the production database.
 
 ### Trying the Worker locally
 
@@ -157,5 +170,6 @@ To deploy from your own computer anyway, run `npm run deploy` after setting ever
 ## Not built yet
 
 - The visual design (next step, with the Impeccable skill), including the Lucky Spin wheel animation
-- Password reset and email verification (need an email provider)
+- Email verification on sign-up (needs the email provider above; one option in `src/lib/auth.ts` once it is set up)
+- Rate limits beyond Better Auth's built-in login limits (comments, reports and submissions are unlimited for signed-in players)
 - Production OAuth app keys for Google and Discord

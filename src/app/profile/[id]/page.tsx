@@ -6,11 +6,16 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { toggleFollow } from "@/app/actions";
 import { BlockImage } from "@/components/block-image";
-import { getUserProfile, isFollowing } from "@/lib/queries";
+import { getUserProfile, isFollowing, listConnections, listHiddenRuns } from "@/lib/queries";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { formatDate, formatTime } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Profile" };
+export async function generateMetadata({ params }: PageProps<"/profile/[id]">): Promise<Metadata> {
+  const profile = await getUserProfile((await params).id);
+  return { title: profile ? displayName(profile.user) : "Player not found" };
+}
+
+type Tab = "runs" | "followers" | "following";
 
 export default function ProfilePage(props: PageProps<"/profile/[id]">) {
   return (
@@ -20,13 +25,19 @@ export default function ProfilePage(props: PageProps<"/profile/[id]">) {
   );
 }
 
-async function Profile({ params }: PageProps<"/profile/[id]">) {
-  const { id } = await params;
+async function Profile({ params, searchParams }: PageProps<"/profile/[id]">) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
+  const tab: Tab = sp.tab === "followers" || sp.tab === "following" ? sp.tab : "runs";
   const [profile, me] = await Promise.all([getUserProfile(id), getCurrentUser()]);
   if (!profile) notFound();
   const { user, runs, worldRecordRunIds, followers, following } = profile;
   const isMe = me?.id === user.id;
-  const followingThem = me && !isMe ? await isFollowing(me.id, user.id) : false;
+  const [followingThem, connections, hiddenRuns] = await Promise.all([
+    me && !isMe ? isFollowing(me.id, user.id) : false,
+    tab === "runs" ? [] : listConnections(user.id, tab),
+    isMe ? listHiddenRuns(user.id) : [],
+  ]);
+  const isAdminViewer = me?.role === "admin";
   const name = displayName(user);
 
   // Personal best per item.
@@ -46,9 +57,16 @@ async function Profile({ params }: PageProps<"/profile/[id]">) {
         )}
         <div className="stack-sm grow">
           <h1>{name}</h1>
-          <p className="faint">Joined {formatDate(user.createdAt)}</p>
+          {user.username && user.name !== user.username && <p className="muted">{user.name}</p>}
+          {user.bio && <p className="prose">{user.bio}</p>}
+          <div className="row wrap">
+            {user.role === "admin" && <span className="badge badge-grass">Admin</span>}
+            {user.banned && <span className="badge badge-danger">Banned</span>}
+            <span className="faint">Joined {formatDate(user.createdAt)}</span>
+          </div>
         </div>
         {isMe && <Link className="btn" href="/profile/edit">Edit profile</Link>}
+        {isAdminViewer && !isMe && <Link className="btn btn-ghost" href={`/admin/users?q=${encodeURIComponent(user.username ?? user.name)}`}>Manage user</Link>}
         {me && !isMe && (
           <form action={toggleFollow.bind(null, user.id)}>
             <button className={followingThem ? "" : "btn-primary"}>{followingThem ? "Following" : "Follow"}</button>
@@ -59,14 +77,62 @@ async function Profile({ params }: PageProps<"/profile/[id]">) {
       <dl className="stats">
         <div><dt>World records</dt><dd>{worldRecordRunIds.size}</dd></div>
         <div><dt>Runs</dt><dd>{runs.length}</dd></div>
-        <div><dt>Followers</dt><dd>{followers}</dd></div>
-        <div><dt>Following</dt><dd>{following}</dd></div>
+        <div><dt><Link href={`/profile/${user.id}?tab=followers`}>Followers</Link></dt><dd>{followers}</dd></div>
+        <div><dt><Link href={`/profile/${user.id}?tab=following`}>Following</Link></dt><dd>{following}</dd></div>
       </dl>
+
+      <nav aria-label="Profile sections">
+        <ul className="tabs">
+          <li><Link className="tab" href={`/profile/${user.id}`} aria-current={tab === "runs" ? "page" : undefined}>Runs</Link></li>
+          <li><Link className="tab" href={`/profile/${user.id}?tab=followers`} aria-current={tab === "followers" ? "page" : undefined}>Followers {followers}</Link></li>
+          <li><Link className="tab" href={`/profile/${user.id}?tab=following`} aria-current={tab === "following" ? "page" : undefined}>Following {following}</Link></li>
+        </ul>
+      </nav>
+
+      {tab !== "runs" ? (
+        connections.length === 0 ? (
+          <div className="panel"><p className="muted">{tab === "followers" ? `Nobody follows ${isMe ? "you" : name} yet.` : `${isMe ? "You aren’t" : `${name} isn’t`} following anyone yet.`}</p></div>
+        ) : (
+          <ul className="rows">
+            {connections.map((p) => (
+              <li key={p.id} className="rank-row" style={{ gridTemplateColumns: "auto 1fr" }}>
+                <Avatar image={p.image} name={displayName(p)} size={36} />
+                <span className="stack-sm">
+                  <Link className="player" href={`/profile/${p.id}`}>{displayName(p)}</Link>
+                  {p.bio && <span className="faint clamp-1">{p.bio}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )
+      ) : (
+      <>
+      {hiddenRuns.length > 0 && (
+        <section className="stack" aria-labelledby="hidden-heading">
+          <h2 id="hidden-heading">Hidden runs</h2>
+          <p className="muted">Only you can see these. They are off the leaderboards because they were reported or rejected.</p>
+          <ul className="rows">
+            {hiddenRuns.map(({ run, block }) => (
+              <li key={run.id} className="rank-row" style={{ gridTemplateColumns: "auto 1fr auto" }}>
+                <BlockImage src={block.imageUrl} name={block.name} size="sm" />
+                <span className="stack-sm">
+                  <Link className="player" href={`/runs/${run.id}`}>{block.name}</Link>
+                  <span className="faint">
+                    {run.status === "flagged" ? "Under review" : "Rejected"}
+                    {run.status === "rejected" && run.reviewNote ? `: ${run.reviewNote}` : ""}
+                  </span>
+                </span>
+                <Link href={`/runs/${run.id}`} className="time">{formatTime(run.timeMs)}</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="stack" aria-labelledby="bests-heading">
         <h2 id="bests-heading">Personal bests</h2>
         {bests.size === 0 ? (
-          <div className="panel"><p className="muted">{isMe ? "You haven't submitted a run yet. Pick an item and set a time!" : "No runs yet."}</p></div>
+          <div className="panel"><p className="muted">{isMe ? (hiddenRuns.length ? "None of your runs are on the leaderboards right now." : "You haven't submitted a run yet. Pick an item and set a time!") : "No runs yet."}</p></div>
         ) : (
           <ul className="item-grid">
             {[...bests.values()].map(({ run, block }) => (
@@ -104,6 +170,16 @@ async function Profile({ params }: PageProps<"/profile/[id]">) {
           </ul>
         </section>
       )}
+      </>
+      )}
     </div>
+  );
+}
+
+function Avatar({ image, name, size }: { image: string | null; name: string; size: number }) {
+  return image ? (
+    <img className="avatar" src={image} alt="" width={size} height={size} style={{ width: size, height: size }} />
+  ) : (
+    <span className="avatar" aria-hidden style={{ width: size, height: size, fontSize: size / 2.4 }}>{name.slice(0, 1).toUpperCase()}</span>
   );
 }

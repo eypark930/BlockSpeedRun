@@ -7,6 +7,7 @@ import {
   comment,
   follow,
   notification,
+  report,
   run,
   setting,
   user,
@@ -247,7 +248,7 @@ export async function getPlayerLeaderboard(board: PlayerBoard) {
 
 export async function getUserProfile(id: string) {
   const [u] = await db
-    .select({ ...publicUser, createdAt: user.createdAt })
+    .select({ ...publicUser, bio: user.bio, role: user.role, banned: user.banned, createdAt: user.createdAt })
     .from(user)
     .where(eq(user.id, id))
     .limit(1);
@@ -319,4 +320,142 @@ export async function getNotifications(userId: string, limit = 20) {
 export async function getSetting(key: string) {
   const [row] = await db.select().from(setting).where(eq(setting.key, key)).limit(1);
   return row?.value ?? "";
+}
+
+// ---------- Players ----------
+
+/** Players whose username or display name matches, most world records first. */
+export async function searchUsers(q: string, limit = 30) {
+  const pattern = `%${q}%`;
+  return db
+    .select({ ...publicUser, bio: user.bio })
+    .from(user)
+    .where(and(sql`(${user.username} like ${pattern} or ${user.name} like ${pattern})`, sql`coalesce(${user.banned}, 0) = 0`))
+    .orderBy(asc(sql`lower(coalesce(${user.username}, ${user.name}))`))
+    .limit(limit);
+}
+
+/** The people following a player, or the people a player follows, newest first. */
+export function listConnections(userId: string, which: "followers" | "following") {
+  const [match, other] = which === "followers" ? [follow.followingId, follow.followerId] : [follow.followerId, follow.followingId];
+  return db
+    .select({ ...publicUser, bio: user.bio })
+    .from(follow)
+    .innerJoin(user, eq(user.id, other))
+    .where(eq(match, userId))
+    .orderBy(desc(follow.createdAt));
+}
+
+/** A player's runs that are hidden from leaderboards (flagged or rejected), for their own profile. */
+export function listHiddenRuns(userId: string) {
+  return db
+    .select({ run, block: { id: block.id, name: block.name, imageUrl: block.imageUrl } })
+    .from(run)
+    .innerJoin(block, eq(block.id, run.blockId))
+    .where(and(eq(run.userId, userId), sql`${run.status} <> 'verified'`))
+    .orderBy(desc(run.createdAt));
+}
+
+// ---------- Reports ----------
+
+/** Every report on a set of runs, with who sent it, oldest first. */
+export async function getReportsForRuns(runIds: string[]) {
+  if (!runIds.length) return new Map<string, { id: string; reason: string; createdAt: Date; reporter: { id: string; name: string; username: string | null } }[]>();
+  const rows = await db
+    .select({ id: report.id, runId: report.runId, reason: report.reason, createdAt: report.createdAt, reporter: { id: user.id, name: user.name, username: user.username } })
+    .from(report)
+    .innerJoin(user, eq(user.id, report.reporterId))
+    .where(inArray(report.runId, runIds))
+    .orderBy(asc(report.createdAt));
+  const byRun = new Map<string, { id: string; reason: string; createdAt: Date; reporter: { id: string; name: string; username: string | null } }[]>();
+  for (const { runId, ...r } of rows) byRun.set(runId, [...(byRun.get(runId) ?? []), r]);
+  return byRun;
+}
+
+export async function hasReported(runId: string, userId: string) {
+  const [row] = await db
+    .select({ id: report.id })
+    .from(report)
+    .where(and(eq(report.runId, runId), eq(report.reporterId, userId)))
+    .limit(1);
+  return Boolean(row);
+}
+
+// ---------- Admin ----------
+
+export async function getAdminStats() {
+  const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+  const [[flagged], [users], [banned], [runsToday], [rejected]] = await Promise.all([
+    db.select({ n: count() }).from(run).where(eq(run.status, "flagged")),
+    db.select({ n: count() }).from(user),
+    db.select({ n: count() }).from(user).where(eq(user.banned, true)),
+    db.select({ n: count() }).from(run).where(sql`${run.createdAt} >= ${dayAgo}`),
+    db.select({ n: count() }).from(run).where(eq(run.status, "rejected")),
+  ]);
+  return { flagged: flagged.n, users: users.n, banned: banned.n, runsToday: runsToday.n, rejected: rejected.n };
+}
+
+/** Runs for the admin queue, filtered by status and an item or player search. */
+export function searchRunsForAdmin({ status, q, limit = 100 }: { status?: RunStatus; q?: string; limit?: number }) {
+  const filters = [];
+  if (status) filters.push(eq(run.status, status));
+  if (q) {
+    const pattern = `%${q}%`;
+    filters.push(sql`(${block.name} like ${pattern} or ${run.playerName} like ${pattern} or ${user.username} like ${pattern} or ${user.name} like ${pattern})`);
+  }
+  return db
+    .select({ run, block: { id: block.id, name: block.name, imageUrl: block.imageUrl }, player: publicUser })
+    .from(run)
+    .innerJoin(block, eq(block.id, run.blockId))
+    .leftJoin(user, eq(user.id, run.userId))
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(desc(run.reportCount), desc(run.createdAt))
+    .limit(limit);
+}
+
+/** Accounts for the admin user list, with run counts; newest first. */
+export function listUsersForAdmin({ q, filter, id, limit = 100 }: { q?: string; filter?: "admins" | "banned"; id?: string; limit?: number }) {
+  const runs = db
+    .select({ userId: run.userId, n: count().as("n") })
+    .from(run)
+    .groupBy(run.userId)
+    .as("runs");
+  const filters = [];
+  if (q) {
+    const pattern = `%${q}%`;
+    filters.push(sql`(${user.username} like ${pattern} or ${user.name} like ${pattern} or ${user.email} like ${pattern})`);
+  }
+  if (filter === "admins") filters.push(eq(user.role, "admin"));
+  if (filter === "banned") filters.push(eq(user.banned, true));
+  if (id) filters.push(eq(user.id, id));
+  return db
+    .select({
+      id: user.id,
+      name: user.name,
+      username: user.username,
+      email: user.email,
+      image: user.image,
+      role: user.role,
+      banned: user.banned,
+      banReason: user.banReason,
+      banExpires: user.banExpires,
+      createdAt: user.createdAt,
+      runCount: sql<number>`coalesce(${runs.n}, 0)`,
+    })
+    .from(user)
+    .leftJoin(runs, eq(runs.userId, user.id))
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(desc(user.createdAt))
+    .limit(limit);
+}
+
+/** The current world record run for a block and seed type, if any. */
+export async function getWorldRecordHolder(blockId: string, seedType: SeedType) {
+  const [row] = await db
+    .select({ id: run.id, userId: run.userId, timeMs: run.timeMs })
+    .from(run)
+    .where(and(eq(run.blockId, blockId), eq(run.seedType, seedType), eq(run.status, "verified")))
+    .orderBy(asc(run.timeMs), asc(run.createdAt))
+    .limit(1);
+  return row ?? null;
 }
