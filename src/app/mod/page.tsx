@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Timer mod" };
  * The BlockSpeedRun Timer mod (github.com/eypark930/BlockSpeedRunMod). When a new version is
  * released, update MOD_VERSION and MINECRAFT_VERSION; the jar link follows the release's file name.
  */
-const MOD_VERSION = "1.2.0";
+const MOD_VERSION = "1.3.0";
 const MINECRAFT_VERSION = "26.4";
 const REPO_URL = "https://github.com/eypark930/BlockSpeedRunMod";
 const JAR_URL = `${REPO_URL}/releases/download/v${MOD_VERSION}/blockspeedrun-timer-${MOD_VERSION}.jar`;
@@ -63,7 +63,7 @@ export default function ModPage() {
           <h2 id="use-h">How it works</h2>
           <ul>
             <li>On the title screen, click <em>BlockSpeedRun</em> (or press <strong>B</strong> in game) and pick the item you want to race for.</li>
-            <li>Create a new world. <strong>RTA</strong> starts when you press <em>Create New World</em>, and <strong>IGT</strong> starts once you&rsquo;re in the world. IGT stops while the game is paused.</li>
+            <li>Create a new world. The timer waits at 0.000 until your first move: <strong>IGT</strong> and <strong>RTA</strong> both start the moment you move, look around or press a key in the world. IGT stops while the game is paused.</li>
             <li>The timer stops the moment the item is in your inventory, and chat shows your times with a link to submit the run here.</li>
             <li>
               The mod never uploads anything. You still record your run and{" "}
