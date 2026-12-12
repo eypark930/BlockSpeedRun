@@ -17,7 +17,7 @@ the visual design is deliberately bare (wireframe CSS in `src/app/globals.css`) 
 npm install
 cp .env.example .env          # then set BETTER_AUTH_SECRET (npx @better-auth/cli secret)
 npm run db:migrate            # creates data/local.db
-npm run db:seed               # categories, a few sample blocks, placeholder rules/tips
+npm run db:seed               # categories, every obtainable Minecraft item, placeholder rules/tips
 npm run dev                   # http://localhost:3000
 ```
 
@@ -35,8 +35,9 @@ npm run make-admin -- you@example.com
 | `npm run db:generate` | Write a migration after changing `src/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations |
 | `npm run db:studio` | Browse the database |
-| `npm run db:seed` | Seed categories, sample blocks and settings (safe to re-run) |
+| `npm run db:seed` | Seed categories, every obtainable item in `scripts/catalog.json` (Minecraft 26.4) and settings (safe to re-run) |
 | `npm run db:seed -- --demo` | Also add fake `demo_…` players and runs, for local design work only |
+| `npm run db:categories` | Put every block in its catalog category and set up the 14 category tabs (run after an import or a category change) |
 | `npm run sprites` | Copy Minecraft item icons into `public/sprites` (runs before dev and build) |
 | `npm run make-admin -- <email>` | Give an account the admin role |
 | `npm run import:base44 [-- <dir>]` | Import data exported from Base44 (see below) |
@@ -86,7 +87,8 @@ Pages read the session or the URL, so each page renders its data inside a `<Susp
 
 1. In the Base44 dashboard, export each entity: `Category`, `Block`, `User`, `SpeedRun`, `Follow`, `Comment`, `Report`, `Settings`.
 2. Save them as `data/base44/<Entity>.csv` (or `.json`).
-3. Run `npm run import:base44`. Re-running is safe; rows already in the database are skipped.
+3. Run `npm run import:base44`. Re-running is safe; rows already in the database are skipped. A seeded item with the same name as an imported block (aliases and "Diamond Block"/"Block of Diamond" included) is replaced by the imported one, so nothing is listed twice.
+4. Run `npm run db:categories` to move the imported blocks from the old site's categories onto the 14 current ones (Wood, Stone, Copper, Colored, Natural, Plants, Ores & Minerals, Functional, Redstone, Tools & Utilities, Combat, Food & Drinks, Ingredients, Collectibles). It lists any block the catalog doesn't know, so an admin can place it by hand.
 
 Ids are preserved. Runs are linked to players by the email in `created_by`. Imported players have no password here: they sign in with Google or Discord on the same email and their account is linked automatically. Notifications are not imported. Block images keep pointing at their Base44 URLs until you re-upload them.
 

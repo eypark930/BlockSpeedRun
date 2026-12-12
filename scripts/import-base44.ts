@@ -12,8 +12,10 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { inArray } from "drizzle-orm";
 import { db } from "../src/db";
 import { block, category, comment, follow, report, run, setting, user } from "../src/db/schema";
+import { itemNameKeys } from "../src/lib/item-name";
 
 type Row = Record<string, string | number | boolean | null | undefined>;
 
@@ -79,6 +81,22 @@ async function insertAll<T>(label: string, rows: T[], insert: (chunk: T[]) => Pr
   if (rows.length) console.log(`  → ${label}: ${rows.length} processed (ids already in the database are skipped)`);
 }
 
+/**
+ * `npm run db:seed` adds every Minecraft item under a new id. When an imported block is the same
+ * item (same name, an alias, or "Diamond Block"/"Block of Diamond"), drop the seeded copy so the
+ * imported one, with its original id, takes its place. Seeded blocks that already have runs stay.
+ */
+async function replaceSeededDuplicates(blocks: Row[]) {
+  const incomingIds = new Set(blocks.map((b) => String(b.id)));
+  const incomingKeys = new Set(blocks.flatMap((b) => (str(b.name) ? itemNameKeys(String(b.name)) : [])));
+  const withRuns = new Set((await db.selectDistinct({ blockId: run.blockId }).from(run)).map((r) => r.blockId));
+  const duplicates = (await db.select({ id: block.id, name: block.name }).from(block))
+    .filter((b) => !incomingIds.has(b.id) && !withRuns.has(b.id) && itemNameKeys(b.name).some((k) => incomingKeys.has(k)))
+    .map((b) => b.id);
+  for (let i = 0; i < duplicates.length; i += 200) await db.delete(block).where(inArray(block.id, duplicates.slice(i, i + 200)));
+  if (duplicates.length) console.log(`  → replaced ${duplicates.length} seeded blocks with their imported versions`);
+}
+
 async function main() {
   if (!existsSync(dir)) throw new Error(`Folder not found: ${dir}`);
 
@@ -90,6 +108,7 @@ async function main() {
   );
 
   const blocks = load("Block");
+  await replaceSeededDuplicates(blocks);
   await insertAll(
     "blocks",
     blocks.filter((b) => str(b.name)).map((b) => ({
