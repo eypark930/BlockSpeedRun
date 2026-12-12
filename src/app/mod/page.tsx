@@ -13,6 +13,9 @@ const MINECRAFT_VERSION = "26.4";
 const REPO_URL = "https://github.com/eypark930/BlockSpeedRunMod";
 const JAR_URL = `${REPO_URL}/releases/download/v${MOD_VERSION}/blockspeedrun-timer-${MOD_VERSION}.jar`;
 const RELEASES_URL = `${REPO_URL}/releases`;
+const ISSUES_URL = `${REPO_URL}/issues`;
+
+const discordUrl = process.env.NEXT_PUBLIC_DISCORD_INVITE_URL;
 
 export default function ModPage() {
   return (
@@ -76,6 +79,22 @@ export default function ModPage() {
             <li><em>Newest runs</em> shows the latest runs on that item, and <em>Recent (all items)</em> shows the latest runs submitted anywhere on the site.</li>
             <li>Items with a world record are marked with a gold dot, so it&rsquo;s easy to find one to chase.</li>
           </ul>
+        </section>
+
+        <section aria-labelledby="help-h">
+          <h2 id="help-h">Help and feedback</h2>
+          <p>
+            Found a bug, or have an idea for the mod?{" "}
+            {discordUrl ? (
+              <>
+                Tell us{" "}
+                <a className="link" href={discordUrl} target="_blank" rel="noreferrer">in the Discord</a>, or{" "}
+              </>
+            ) : (
+              "Please "
+            )}
+            <a className="link" href={ISSUES_URL} target="_blank" rel="noreferrer">open an issue on GitHub</a>.
+          </p>
         </section>
       </div>
     </div>
