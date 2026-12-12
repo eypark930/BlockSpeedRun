@@ -106,8 +106,8 @@ export default function RulesPage() {
             <li>Resource packs are fine if they don&rsquo;t show anything the default textures don&rsquo;t. No x-ray, see-through blocks or ore highlighting.</li>
             <li>
               Mods: play unmodded, or only with mods that don&rsquo;t change gameplay. Performance mods like Sodium and
-              Lithium, SpeedRunIGT for timing and Atum for resetting are fine. Ask before using anything else, and list
-              your mods in the notes.
+              Lithium, SpeedRunIGT or our own <Link className="link" href="/mod">BlockSpeedRun Timer</Link> for timing,
+              and Atum for resetting are fine. Ask before using anything else, and list your mods in the notes.
             </li>
           </ul>
         </section>
