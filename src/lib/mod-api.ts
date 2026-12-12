@@ -1,0 +1,226 @@
+import "server-only";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { block, run, user, type SeedType } from "@/db/schema";
+import { itemNameKeys, normalizeItemName } from "@/lib/item-name";
+import { formatTime } from "@/lib/time";
+import catalog from "../../scripts/catalog.json";
+
+/**
+ * Read-only data for the BlockSpeedRun Minecraft mod (`/api/v1/...`). Items on the site are stored
+ * by name, so each one is matched to its in-game id (`minecraft:clay_ball`) through the catalog,
+ * the same way names are matched on import.
+ */
+
+const itemIdByName = new Map<string, string>();
+for (const item of catalog.items) {
+  const key = normalizeItemName(item.name);
+  if (!itemIdByName.has(key)) itemIdByName.set(key, item.id);
+}
+
+/** The Minecraft item id for a site item name, or null when the catalog doesn't know it. */
+export function itemIdFor(name: string): string | null {
+  for (const key of itemNameKeys(name)) {
+    const id = itemIdByName.get(key);
+    if (id) return id;
+  }
+  return null;
+}
+
+/** The site item for a Minecraft item id (e.g. "minecraft:clay_ball"), if the site lists it. */
+export async function findBlockByItemId(itemId: string) {
+  const wanted = itemId.includes(":") ? itemId : `minecraft:${itemId}`;
+  const blocks = await db.select().from(block).orderBy(asc(block.createdAt));
+  return blocks.find((b) => itemIdFor(b.name) === wanted) ?? null;
+}
+
+export async function findBlockById(id: string) {
+  const [row] = await db.select().from(block).where(eq(block.id, id)).limit(1);
+  return row ?? null;
+}
+
+const playerName = (r: { username: string | null; userName: string | null; playerName: string }) =>
+  r.username || r.userName || r.playerName;
+
+export type ApiRun = {
+  id: string;
+  rank?: number;
+  player: string;
+  timeMs: number;
+  time: string;
+  seedType: SeedType;
+  minecraftVersion: string | null;
+  submittedAt: number;
+  url: string;
+};
+
+function toApiRun(
+  origin: string,
+  r: {
+    id: string;
+    timeMs: number;
+    seedType: SeedType;
+    minecraftVersion: string | null;
+    createdAt: Date;
+    playerName: string;
+    username: string | null;
+    userName: string | null;
+  },
+): ApiRun {
+  return {
+    id: r.id,
+    player: playerName(r),
+    timeMs: r.timeMs,
+    time: formatTime(r.timeMs),
+    seedType: r.seedType,
+    minecraftVersion: r.minecraftVersion,
+    submittedAt: r.createdAt.getTime(),
+    url: `${origin}/runs/${r.id}`,
+  };
+}
+
+const runFields = {
+  id: run.id,
+  timeMs: run.timeMs,
+  seedType: run.seedType,
+  minecraftVersion: run.minecraftVersion,
+  createdAt: run.createdAt,
+  playerName: run.playerName,
+  username: user.username,
+  userName: user.name,
+};
+
+/** Every site item with its in-game id, run counts and world record per seed type. */
+export async function listItemsForMod(origin: string) {
+  const [blocks, records] = await Promise.all([
+    db.select({ id: block.id, name: block.name, category: block.category }).from(block).orderBy(asc(block.name)),
+    db.all<{
+      block_id: string;
+      seed_type: SeedType;
+      time_ms: number;
+      player_name: string;
+      username: string | null;
+      user_name: string | null;
+      runs: number;
+    }>(sql`
+      with ranked as (
+        select r.block_id, r.seed_type, r.time_ms, r.player_name, r.user_id,
+          row_number() over (partition by r.block_id, r.seed_type order by r.time_ms asc, r.created_at asc) as pos,
+          count(*) over (partition by r.block_id, r.seed_type) as runs
+        from ${run} r
+        where r.status = 'verified'
+      )
+      select ranked.block_id, ranked.seed_type, ranked.time_ms, ranked.player_name, ranked.runs,
+        u.username, u.name as user_name
+      from ranked
+      left join ${user} u on u.id = ranked.user_id
+      where ranked.pos = 1`),
+  ]);
+
+  type WorldRecord = { timeMs: number; time: string; player: string; runs: number };
+  const byBlock = new Map<string, Partial<Record<SeedType, WorldRecord>>>();
+  for (const r of records) {
+    const entry = byBlock.get(r.block_id) ?? {};
+    entry[r.seed_type] = {
+      timeMs: r.time_ms,
+      time: formatTime(r.time_ms),
+      player: r.username || r.user_name || r.player_name,
+      runs: Number(r.runs),
+    };
+    byBlock.set(r.block_id, entry);
+  }
+
+  return blocks.map((b) => {
+    const rec = byBlock.get(b.id) ?? {};
+    return {
+      id: b.id,
+      name: b.name,
+      itemId: itemIdFor(b.name),
+      category: b.category,
+      url: `${origin}/blocks/${b.id}`,
+      records: { random: rec.random ?? null, set: rec.set ?? null },
+    };
+  });
+}
+
+/** The ranked leaderboard (fastest first) and the newest runs for one item and seed type. */
+export async function getLeaderboardForMod(
+  origin: string,
+  b: { id: string; name: string; category: string },
+  seedType: SeedType,
+  limit: number,
+) {
+  const where = and(eq(run.blockId, b.id), eq(run.status, "verified"), eq(run.seedType, seedType));
+  const [ranked, recent, [{ total }]] = await Promise.all([
+    db
+      .select(runFields)
+      .from(run)
+      .leftJoin(user, eq(user.id, run.userId))
+      .where(where)
+      .orderBy(asc(run.timeMs), asc(run.createdAt))
+      .limit(limit),
+    db
+      .select(runFields)
+      .from(run)
+      .leftJoin(user, eq(user.id, run.userId))
+      .where(where)
+      .orderBy(desc(run.createdAt))
+      .limit(10),
+    db.select({ total: sql<number>`count(*)` }).from(run).where(where),
+  ]);
+
+  const runs = ranked.map((r, i) => ({ ...toApiRun(origin, r), rank: i + 1 }));
+  return {
+    item: {
+      id: b.id,
+      name: b.name,
+      itemId: itemIdFor(b.name),
+      category: b.category,
+      url: `${origin}/blocks/${b.id}?seed=${seedType}`,
+    },
+    seedType,
+    total: Number(total),
+    worldRecord: runs[0] ?? null,
+    runs,
+    recent: recent.map((r) => toApiRun(origin, r)),
+  };
+}
+
+/** The newest verified runs across every item. */
+export async function getRecentRunsForMod(origin: string, limit: number, seedType?: SeedType) {
+  const rows = await db
+    .select({ ...runFields, blockId: block.id, blockName: block.name })
+    .from(run)
+    .innerJoin(block, eq(block.id, run.blockId))
+    .leftJoin(user, eq(user.id, run.userId))
+    .where(and(eq(run.status, "verified"), seedType ? eq(run.seedType, seedType) : undefined))
+    .orderBy(desc(run.createdAt))
+    .limit(limit);
+  return rows.map((r) => ({
+    ...toApiRun(origin, r),
+    item: { id: r.blockId, name: r.blockName, itemId: itemIdFor(r.blockName) },
+  }));
+}
+
+// ---------- Request helpers ----------
+
+export function parseSeed(value: string | null): SeedType {
+  return value === "set" ? "set" : "random";
+}
+
+export function parseLimit(value: string | null, fallback: number, max: number) {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 1 ? Math.min(Math.floor(n), max) : fallback;
+}
+
+/** JSON with a short shared cache, so many players opening the same board don't each hit the database. */
+export function apiJson(body: unknown, init?: { status?: number; maxAge?: number }) {
+  const maxAge = init?.maxAge ?? 30;
+  return Response.json(body, {
+    status: init?.status ?? 200,
+    headers: {
+      "Cache-Control": `public, max-age=${maxAge}, s-maxage=${maxAge}, stale-while-revalidate=300`,
+      "Access-Control-Allow-Origin": "*",
+    },
+  });
+}
