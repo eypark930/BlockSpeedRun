@@ -1,7 +1,8 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
@@ -15,14 +16,19 @@ import {
   run,
   RUN_STATUSES,
   SEED_TYPES,
+  session,
   setting,
   user,
+  type NotificationType,
+  type RunStatus,
 } from "@/db/schema";
-import { getFollowerIds } from "@/lib/queries";
-import { displayName, getCurrentUser, requireAdmin } from "@/lib/session";
+import { auth } from "@/lib/auth";
+import { getFollowerIds, getWorldRecordHolder } from "@/lib/queries";
+import { displayName, getCurrentUser, requireAdmin, type CurrentUser } from "@/lib/session";
 import { blockArt } from "@/lib/sprites";
 import { saveImage } from "@/lib/storage";
 import { toMs } from "@/lib/time";
+import { usernameError } from "@/lib/username";
 import { isHttpUrl } from "@/lib/video";
 
 export type FormState = { error?: string; ok?: boolean } | undefined;
@@ -50,70 +56,174 @@ async function signedInUser() {
   return me;
 }
 
+async function notify(rows: { userId: string; type: NotificationType; actorId?: string | null; runId?: string | null }[]) {
+  if (rows.length) await db.insert(notification).values(rows);
+}
+
+/** Only same-site paths, so a crafted form can't send someone to another site. */
+const safePath = (value: unknown, fallback: string) =>
+  typeof value === "string" && value.startsWith("/") && !value.startsWith("//") ? value : fallback;
+
 // ---------- Runs ----------
 
-const runSchema = z.object({
-  blockId: z.string().min(1),
-  hours: timePart(),
-  minutes: timePart(59),
-  seconds: timePart(59),
-  milliseconds: timePart(999),
-  videoUrl: z.string().trim().refine(isHttpUrl, "Please provide a valid video URL."),
-  minecraftVersion: optionalText(20),
-  seed: optionalText(64),
-  seedType: z.enum(SEED_TYPES),
-  notes: optionalText(1000),
-});
+const runFields = z
+  .object({
+    hours: timePart(),
+    minutes: timePart(59),
+    seconds: timePart(59),
+    milliseconds: timePart(999),
+    videoUrl: z.string().trim().max(500).refine(isHttpUrl, "Add a link to your video (YouTube, Twitch, Medal…)."),
+    minecraftVersion: z
+      .string()
+      .trim()
+      .min(1, "Enter the Minecraft version you played on.")
+      .max(20)
+      .regex(/^[0-9a-zA-Z.\- ]+$/, "Versions look like 1.16.1 or 1.21.11."),
+    seedType: z.enum(SEED_TYPES),
+    seed: optionalText(64),
+    notes: optionalText(1000),
+  })
+  .refine((v) => v.seedType !== "set" || v.seed, { message: "Set seed runs need the world seed.", path: ["seed"] });
+
+/** Parses the time and details of a run from the submit or edit form. */
+function parseRunFields(formData: FormData) {
+  const parsed = runFields.safeParse(fields(formData));
+  if (!parsed.success) return { error: firstError(parsed.error) } as const;
+  const { hours, minutes, seconds, milliseconds, minecraftVersion, ...rest } = parsed.data;
+  const timeMs = toMs({ hours, minutes, seconds, milliseconds });
+  if (timeMs <= 0) return { error: "Enter your time." } as const;
+  // Keep version labels consistent ("v1.16.1" and "1.16.1" are the same version).
+  return { values: { ...rest, minecraftVersion: minecraftVersion.replace(/^v/i, ""), timeMs } } as const;
+}
+
+/** Tells the previous record holder when a new run takes their world record. */
+async function notifyRecordBeaten(
+  before: { id: string; userId: string | null; timeMs: number } | null,
+  newRun: { id: string; blockId: string; seedType: (typeof SEED_TYPES)[number]; timeMs: number },
+  actorId: string,
+) {
+  if (!before?.userId || before.userId === actorId || newRun.timeMs >= before.timeMs) return;
+  const now = await getWorldRecordHolder(newRun.blockId, newRun.seedType);
+  if (now?.id !== newRun.id) return;
+  await notify([{ userId: before.userId, type: "record_beaten", actorId, runId: newRun.id }]);
+}
 
 export async function submitRun(_: FormState, formData: FormData): Promise<FormState> {
   const me = await getCurrentUser();
   if (!me) return { error: "You must be logged in to submit a run." };
-
-  const parsed = runSchema.safeParse(fields(formData));
-  if (!parsed.success) return { error: firstError(parsed.error) };
-  const { hours, minutes, seconds, milliseconds, blockId, ...rest } = parsed.data;
-  const timeMs = toMs({ hours, minutes, seconds, milliseconds });
-  if (timeMs <= 0) return { error: "Enter your time." };
+  const blockId = String(formData.get("blockId") ?? "");
+  const parsed = parseRunFields(formData);
+  if ("error" in parsed) return { error: parsed.error };
+  const values = parsed.values;
 
   const [target] = await db.select({ id: block.id }).from(block).where(eq(block.id, blockId)).limit(1);
-  if (!target) return { error: "That block no longer exists." };
+  if (!target) return { error: "Pick an item to submit a run for." };
+
+  // The same video on the same item is almost always a double submit.
+  const [duplicate] = await db
+    .select({ id: run.id })
+    .from(run)
+    .where(and(eq(run.blockId, blockId), eq(run.videoUrl, values.videoUrl), eq(run.userId, me.id)))
+    .limit(1);
+  if (duplicate) return { error: "You've already submitted a run with this video for this item." };
+
+  const recordBefore = await getWorldRecordHolder(blockId, values.seedType);
 
   // Runs publish immediately (verified); community reports flag them for review.
   const [created] = await db
     .insert(run)
-    .values({ blockId, userId: me.id, playerName: displayName(me), timeMs, status: "verified", ...rest })
+    .values({ blockId, userId: me.id, playerName: displayName(me), status: "verified", ...values })
     .returning({ id: run.id });
 
   const followerIds = await getFollowerIds(me.id);
-  if (followerIds.length) {
-    await db
-      .insert(notification)
-      .values(followerIds.map((userId) => ({ userId, type: "new_run" as const, actorId: me.id, runId: created.id })));
+  await notify(followerIds.map((userId) => ({ userId, type: "new_run" as const, actorId: me.id, runId: created.id })));
+  await notifyRecordBeaten(recordBefore, { id: created.id, blockId, seedType: values.seedType, timeMs: values.timeMs }, me.id);
+
+  refreshSite();
+  redirect(`/runs/${created.id}?submitted=1`);
+}
+
+async function runForEditing(me: CurrentUser, runId: string) {
+  const [target] = await db.select().from(run).where(eq(run.id, runId)).limit(1);
+  if (!target) return null;
+  if (target.userId !== me.id && me.role !== "admin") return null;
+  return target;
+}
+
+export async function updateRun(_: FormState, formData: FormData): Promise<FormState> {
+  const me = await getCurrentUser();
+  if (!me) return { error: "You must be logged in." };
+  const runId = String(formData.get("runId") ?? "");
+  const target = await runForEditing(me, runId);
+  if (!target) return { error: "You can only edit your own runs." };
+  const parsed = parseRunFields(formData);
+  if ("error" in parsed) return { error: parsed.error };
+  const values = parsed.values;
+
+  const recordBefore = await getWorldRecordHolder(target.blockId, values.seedType);
+  await db.update(run).set({ ...values, editedAt: new Date() }).where(eq(run.id, runId));
+  if (target.status === "verified") {
+    await notifyRecordBeaten(recordBefore, { id: runId, blockId: target.blockId, seedType: values.seedType, timeMs: values.timeMs }, target.userId ?? me.id);
   }
 
   refreshSite();
-  return { ok: true };
+  redirect(`/runs/${runId}?edited=1`);
 }
 
-export async function deleteRun(runId: string) {
+export async function deleteRun(runId: string, returnTo: string | null) {
   const me = await signedInUser();
-  const [target] = await db.select({ userId: run.userId }).from(run).where(eq(run.id, runId)).limit(1);
+  const [target] = await db.select({ userId: run.userId, blockId: run.blockId }).from(run).where(eq(run.id, runId)).limit(1);
   if (!target) return;
   if (target.userId !== me.id && me.role !== "admin") throw new Error("Not allowed.");
   await db.delete(run).where(eq(run.id, runId));
   refreshSite();
+  if (returnTo) redirect(safePath(returnTo, `/blocks/${target.blockId}`));
 }
 
-export async function setRunStatus(runId: string, status: (typeof RUN_STATUSES)[number]) {
-  await requireAdmin();
-  z.enum(RUN_STATUSES).parse(status);
-  // Clearing a flag also clears its report count, so the run starts fresh.
+/** Records an admin decision on a run and tells the runner when it affects them. */
+async function applyReview(admin: CurrentUser, runId: string, status: RunStatus, note: string | null) {
+  const [target] = await db.select({ status: run.status, userId: run.userId }).from(run).where(eq(run.id, runId)).limit(1);
+  if (!target) return;
   await db
     .update(run)
-    .set(status === "verified" ? { status, reportCount: 0 } : { status })
+    .set({
+      status,
+      reviewNote: status === "rejected" ? note : null,
+      reviewedBy: admin.id,
+      reviewedAt: new Date(),
+      // Clearing a flag also clears its report count, so the run starts fresh.
+      ...(status === "verified" ? { reportCount: 0 } : {}),
+    })
     .where(eq(run.id, runId));
   if (status === "verified") await db.delete(report).where(eq(report.runId, runId));
+
+  if (target.userId && target.userId !== admin.id && target.status !== status) {
+    if (status === "rejected") await notify([{ userId: target.userId, type: "run_rejected", actorId: admin.id, runId }]);
+    if (status === "verified") await notify([{ userId: target.userId, type: "run_restored", actorId: admin.id, runId }]);
+  }
+}
+
+export async function setRunStatus(runId: string, status: RunStatus) {
+  const admin = await requireAdmin();
+  z.enum(RUN_STATUSES).parse(status);
+  await applyReview(admin, runId, status, null);
   refreshSite();
+}
+
+const reviewSchema = z.object({
+  runId: z.string().min(1),
+  status: z.enum(RUN_STATUSES),
+  note: optionalText(500),
+});
+
+/** Verify, flag or reject a run, with an optional note the runner sees when it's rejected. */
+export async function reviewRun(_: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const parsed = reviewSchema.safeParse(fields(formData));
+  if (!parsed.success) return { error: firstError(parsed.error) };
+  await applyReview(admin, parsed.data.runId, parsed.data.status, parsed.data.note ?? null);
+  refreshSite();
+  return { ok: true };
 }
 
 const reportSchema = z.object({
@@ -127,6 +237,11 @@ export async function reportRun(_: FormState, formData: FormData): Promise<FormS
   const parsed = reportSchema.safeParse(fields(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
   const { runId, reason } = parsed.data;
+
+  const [target] = await db.select({ userId: run.userId, status: run.status }).from(run).where(eq(run.id, runId)).limit(1);
+  if (!target) return { error: "That run no longer exists." };
+  if (target.userId === me.id) return { error: "You can't report your own run. Edit or delete it instead." };
+  if (target.status === "rejected") return { error: "An admin has already rejected this run." };
 
   const inserted = await db
     .insert(report)
@@ -155,7 +270,12 @@ export async function addComment(_: FormState, formData: FormData): Promise<Form
   if (!me) return { error: "You must be logged in to comment." };
   const parsed = commentSchema.safeParse(fields(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
+  const [target] = await db.select({ userId: run.userId }).from(run).where(eq(run.id, parsed.data.runId)).limit(1);
+  if (!target) return { error: "That run no longer exists." };
   await db.insert(comment).values({ ...parsed.data, userId: me.id });
+  if (target.userId && target.userId !== me.id) {
+    await notify([{ userId: target.userId, type: "new_comment", actorId: me.id, runId: parsed.data.runId }]);
+  }
   refreshSite();
   return { ok: true };
 }
@@ -179,8 +299,8 @@ export async function toggleFollow(targetId: string) {
   if (existing) {
     await db.delete(follow).where(eq(follow.id, existing.id));
   } else {
-    await db.insert(follow).values({ followerId: me.id, followingId: targetId });
-    await db.insert(notification).values({ userId: targetId, type: "new_follower", actorId: me.id });
+    await db.insert(follow).values({ followerId: me.id, followingId: targetId }).onConflictDoNothing();
+    await notify([{ userId: targetId, type: "new_follower", actorId: me.id }]);
   }
   refreshSite();
 }
@@ -191,14 +311,17 @@ export async function markNotificationsRead() {
   refreshSite();
 }
 
+export async function clearNotifications() {
+  const me = await signedInUser();
+  await db.delete(notification).where(eq(notification.userId, me.id));
+  refreshSite();
+}
+
 const profileSchema = z.object({
-  username: z
-    .string()
-    .trim()
-    .max(32)
-    .regex(/^[a-zA-Z0-9_-]*$/, "Username can only contain letters, numbers, underscores, and hyphens.")
-    .transform((v) => v || null),
+  username: z.string().trim().max(32),
   name: z.string().trim().min(1, "Display name is required.").max(64),
+  bio: optionalText(300),
+  removeAvatar: z.string().optional(),
 });
 
 export async function updateProfile(_: FormState, formData: FormData): Promise<FormState> {
@@ -206,9 +329,12 @@ export async function updateProfile(_: FormState, formData: FormData): Promise<F
   if (!me) return { error: "You must be logged in." };
   const parsed = profileSchema.safeParse(fields(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
-  const { username, name } = parsed.data;
+  const { name, bio, removeAvatar } = parsed.data;
+  const username = parsed.data.username || null;
 
-  if (username && username.toLowerCase() !== me.username?.toLowerCase()) {
+  if (username && username !== me.username) {
+    const problem = usernameError(username);
+    if (problem) return { error: problem };
     const [taken] = await db
       .select({ id: user.id })
       .from(user)
@@ -217,11 +343,11 @@ export async function updateProfile(_: FormState, formData: FormData): Promise<F
     if (taken && taken.id !== me.id) return { error: "This username is already taken. Please choose a different one." };
   }
 
-  let image: string | undefined;
+  let image: string | null | undefined = removeAvatar ? null : undefined;
   const file = formData.get("avatar");
   if (file instanceof File && file.size > 0) {
     try {
-      image = await saveImage(file, "avatars");
+      image = await saveImage(file, "avatars", me.id);
     } catch (e) {
       return { error: (e as Error).message };
     }
@@ -229,13 +355,123 @@ export async function updateProfile(_: FormState, formData: FormData): Promise<F
 
   await db
     .update(user)
-    .set({ username, name, ...(image ? { image } : {}) })
+    .set({ username, name, bio, ...(image !== undefined ? { image } : {}) })
     .where(eq(user.id, me.id));
   // Keep the name shown on the player's existing runs in step with their profile.
   await db
     .update(run)
     .set({ playerName: username || name })
     .where(eq(run.userId, me.id));
+  refreshSite();
+  return { ok: true };
+}
+
+// ---------- Admin: users ----------
+
+/** Runs a Better Auth admin endpoint as the signed-in admin, turning its errors into form errors. */
+async function asAdmin(task: (h: Headers) => Promise<unknown>): Promise<FormState> {
+  await requireAdmin();
+  try {
+    await task(await headers());
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Something went wrong." };
+  }
+  refreshSite();
+  return { ok: true };
+}
+
+const userTarget = z.object({ userId: z.string().min(1) });
+
+async function guardSelf(formData: FormData, what: string): Promise<{ userId: string } | { error: string }> {
+  const me = await requireAdmin();
+  const parsed = userTarget.safeParse(fields(formData));
+  if (!parsed.success) return { error: "Missing user." };
+  if (parsed.data.userId === me.id) return { error: `You can't ${what} your own account.` };
+  return parsed.data;
+}
+
+export async function setUserRole(_: FormState, formData: FormData): Promise<FormState> {
+  const target = await guardSelf(formData, "change the role of");
+  if ("error" in target) return target;
+  const role = formData.get("role") === "admin" ? "admin" : "user";
+  return asAdmin((h) => auth.api.setRole({ headers: h, body: { userId: target.userId, role } }));
+}
+
+const banSchema = z.object({
+  reason: optionalText(300),
+  days: z.preprocess((v) => (v === "" || v == null ? undefined : v), z.coerce.number().int().min(1).max(3650).optional()),
+  rejectRuns: z.string().optional(),
+});
+
+export async function banUser(_: FormState, formData: FormData): Promise<FormState> {
+  const target = await guardSelf(formData, "ban");
+  if ("error" in target) return target;
+  const parsed = banSchema.safeParse(fields(formData));
+  if (!parsed.success) return { error: firstError(parsed.error) };
+  const { reason, days, rejectRuns } = parsed.data;
+  const result = await asAdmin((h) =>
+    auth.api.banUser({
+      headers: h,
+      body: { userId: target.userId, banReason: reason ?? undefined, banExpiresIn: days ? days * 24 * 60 * 60 : undefined },
+    }),
+  );
+  if (result?.error) return result;
+  // Banning revokes the player's sessions; this also hides their runs if the admin asked.
+  if (rejectRuns) {
+    const admin = await requireAdmin();
+    await db
+      .update(run)
+      .set({ status: "rejected", reviewNote: reason ?? "Account banned", reviewedBy: admin.id, reviewedAt: new Date() })
+      .where(eq(run.userId, target.userId));
+  }
+  refreshSite();
+  return { ok: true };
+}
+
+export async function unbanUser(userId: string) {
+  await asAdmin((h) => auth.api.unbanUser({ headers: h, body: { userId } }));
+}
+
+/** Puts back every run an admin rejected for a player (e.g. after lifting a ban). */
+export async function restoreUserRuns(userId: string) {
+  const admin = await requireAdmin();
+  await db
+    .update(run)
+    .set({ status: "verified", reviewNote: null, reportCount: 0, reviewedBy: admin.id, reviewedAt: new Date() })
+    .where(and(eq(run.userId, userId), eq(run.status, "rejected")));
+  refreshSite();
+}
+
+export async function deleteUserAccount(_: FormState, formData: FormData): Promise<FormState> {
+  const target = await guardSelf(formData, "delete");
+  if ("error" in target) return target;
+  // Removing the account detaches its runs, so note them first and delete them only once it's gone.
+  const runIds = formData.get("deleteRuns")
+    ? (await db.select({ id: run.id }).from(run).where(eq(run.userId, target.userId))).map((r) => r.id)
+    : [];
+  const result = await asAdmin((h) => auth.api.removeUser({ headers: h, body: { userId: target.userId } }));
+  if (result?.error) return result;
+  if (runIds.length) await db.delete(run).where(inArray(run.id, runIds));
+  refreshSite();
+  redirect("/admin/users");
+}
+
+/** Signs a player out everywhere (e.g. if their account may be compromised). */
+export async function revokeUserSessions(userId: string) {
+  await requireAdmin();
+  await db.delete(session).where(eq(session.userId, userId));
+  refreshSite();
+}
+
+/** Admins reject many runs at once from the review queue. */
+export async function bulkReview(_: FormState, formData: FormData): Promise<FormState> {
+  const admin = await requireAdmin();
+  const ids = formData.getAll("runIds").map(String).filter(Boolean);
+  const status = z.enum(RUN_STATUSES).safeParse(formData.get("status"));
+  if (!ids.length) return { error: "Select at least one run." };
+  if (!status.success) return { error: "Pick what to do with the selected runs." };
+  const existing = await db.select({ id: run.id }).from(run).where(inArray(run.id, ids));
+  for (const { id } of existing) await applyReview(admin, id, status.data, null);
   refreshSite();
   return { ok: true };
 }
@@ -251,7 +487,7 @@ const blockSchema = z.object({
 });
 
 export async function saveBlock(_: FormState, formData: FormData): Promise<FormState> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const parsed = blockSchema.safeParse(fields(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
   const { id, ...values } = parsed.data;
@@ -259,7 +495,7 @@ export async function saveBlock(_: FormState, formData: FormData): Promise<FormS
   const file = formData.get("image");
   if (file instanceof File && file.size > 0) {
     try {
-      values.imageUrl = await saveImage(file, "blocks");
+      values.imageUrl = await saveImage(file, "blocks", admin.id);
     } catch (e) {
       return { error: (e as Error).message };
     }

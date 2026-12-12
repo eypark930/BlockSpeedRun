@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Log in" };
 
 export default function LoginPage() {
   return (
-    <div className="stack-lg" style={{ maxWidth: "26rem", margin: "2rem auto 0" }}>
+    <div className="stack-lg auth-page">
       <div className="stack-sm" style={{ justifyItems: "center", textAlign: "center" }}>
         <span className="slot slot-md"><img src="/sprites/grass_block.png" alt="" /></span>
         <h1>Log in to BlockSpeedRun</h1>

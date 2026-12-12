@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { submitRun } from "@/app/actions";
-import { ActionForm } from "@/components/action-form";
+import { RunForm } from "@/components/run-form";
 import { BlockImage } from "@/components/block-image";
 import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
 import { getBlock, getBlockLeaderboard, getBlockWorldRecords } from "@/lib/queries";
@@ -89,31 +89,11 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
       {me && (
         <details className="panel disclosure">
           <summary><ChevronRight aria-hidden size={18} /> Submit a run</summary>
-          <ActionForm action={submitRun} submitLabel="Submit run" successMessage="Run submitted! It's on the leaderboard now." resetOnSuccess>
-            <input type="hidden" name="blockId" value={b.id} />
-            <fieldset>
-              <legend>Your time</legend>
-              <div className="time-inputs">
-                <label>Hours<input type="number" name="hours" min={0} inputMode="numeric" placeholder="0" /></label>
-                <label>Minutes<input type="number" name="minutes" min={0} max={59} inputMode="numeric" placeholder="0" /></label>
-                <label>Seconds<input type="number" name="seconds" min={0} max={59} inputMode="numeric" placeholder="0" /></label>
-                <label>Milliseconds<input type="number" name="milliseconds" min={0} max={999} inputMode="numeric" placeholder="000" /></label>
-              </div>
-            </fieldset>
-            <div className="form-grid">
-              <label>Video link<input type="url" name="videoUrl" required placeholder="https://youtube.com/watch?v=…" /></label>
-              <label>Minecraft version<input name="minecraftVersion" placeholder="1.16.1" /></label>
-              <label>
-                Seed type
-                <select name="seedType" defaultValue={seedType}>
-                  <option value="random">Random Seed</option>
-                  <option value="set">Set Seed</option>
-                </select>
-              </label>
-              <label>Seed<input name="seed" placeholder="Optional for random seeds" /></label>
-            </div>
-            <label>Notes<textarea name="notes" rows={3} placeholder="Anything reviewers should know" /></label>
-          </ActionForm>
+          <p className="muted">
+            Your run goes on the leaderboard straight away. Check the <Link className="link" href="/rules">rules</Link> first:
+            runs that break them can be reported and removed.
+          </p>
+          <RunForm action={submitRun} blockId={b.id} seedType={seedType} submitLabel="Submit run" />
         </details>
       )}
 

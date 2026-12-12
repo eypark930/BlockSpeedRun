@@ -1,5 +1,5 @@
 import { relations, sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { blob, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { user } from "./auth-schema";
 
 export * from "./auth-schema";
@@ -57,6 +57,12 @@ export const run = sqliteTable(
     // Runs publish as verified straight away; reports flag them for admin review.
     status: text("status", { enum: RUN_STATUSES }).notNull().default("verified"),
     reportCount: integer("report_count").notNull().default(0),
+    // Set when an admin verifies or rejects a run; the note tells the runner why it was rejected.
+    reviewNote: text("review_note"),
+    reviewedBy: text("reviewed_by").references(() => user.id, { onDelete: "set null" }),
+    reviewedAt: integer("reviewed_at", { mode: "timestamp_ms" }),
+    // Set when the runner (or an admin) edits the run after submitting it.
+    editedAt: integer("edited_at", { mode: "timestamp_ms" }),
     createdAt: createdAt(),
   },
   (t) => [
@@ -84,7 +90,15 @@ export const follow = sqliteTable(
   ],
 );
 
-export const NOTIFICATION_TYPES = ["new_run", "new_follower"] as const;
+export const NOTIFICATION_TYPES = [
+  "new_run", // someone you follow submitted a run
+  "new_follower",
+  "new_comment", // someone commented on your run
+  "record_beaten", // someone took a world record you held
+  "run_rejected", // an admin rejected your run
+  "run_restored", // an admin cleared the reports on your run
+] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 export const notification = sqliteTable(
   "notification",
@@ -133,6 +147,16 @@ export const report = sqliteTable(
   },
   (t) => [uniqueIndex("report_once_idx").on(t.runId, t.reporterId)],
 );
+
+// Uploaded images (avatars, block art). Kept in the database so uploads work on any host,
+// including serverless ones without a disk (Cloudflare Workers, Vercel); served by /media/[id].
+export const upload = sqliteTable("upload", {
+  id: id(),
+  contentType: text("content_type").notNull(),
+  data: blob("data", { mode: "buffer" }).notNull(),
+  uploadedBy: text("uploaded_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+});
 
 // Admin-editable site copy, e.g. key "rules" and "tips" (Markdown).
 export const setting = sqliteTable("setting", {

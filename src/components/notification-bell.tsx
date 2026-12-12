@@ -3,7 +3,7 @@
 import { Bell } from "lucide-react";
 import Link from "next/link";
 import { useTransition } from "react";
-import { markNotificationsRead } from "@/app/actions";
+import { clearNotifications, markNotificationsRead } from "@/app/actions";
 
 export type NotificationItem = {
   id: string;
@@ -34,7 +34,7 @@ export function NotificationBell({ items }: { items: NotificationItem[] }) {
       </summary>
       <div className="menu-panel">
         {items.length === 0 ? (
-          <p className="empty">No notifications yet. Follow players to hear about their new runs.</p>
+          <p className="empty">No notifications yet. Follow players to hear about their new runs, and we’ll tell you when someone comments on yours or takes your record.</p>
         ) : (
           <ul>
             {items.map((n) => (
@@ -47,6 +47,11 @@ export function NotificationBell({ items }: { items: NotificationItem[] }) {
               </li>
             ))}
           </ul>
+        )}
+        {items.length > 0 && (
+          <form action={clearNotifications} className="menu-footer">
+            <button type="submit" className="btn-ghost btn-sm">Clear all</button>
+          </form>
         )}
       </div>
     </details>

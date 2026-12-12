@@ -1,8 +1,9 @@
-import { Trophy } from "lucide-react";
+/* eslint-disable @next/next/no-img-element -- avatars come from uploads and social providers */
+import { Search, Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { getPlayerLeaderboard, type PlayerBoard } from "@/lib/queries";
+import { getPlayerLeaderboard, searchUsers, type PlayerBoard } from "@/lib/queries";
 import { displayName } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Player Leaderboard" };
@@ -30,10 +31,47 @@ export default function PlayersPage({ searchParams }: PageProps<"/players">) {
 async function PlayerList({ searchParams }: Pick<PageProps<"/players">, "searchParams">) {
   const sp = await searchParams;
   const board = BOARDS.find((b) => b.value === sp.board)?.value ?? "combined";
+  const q = typeof sp.q === "string" ? sp.q.trim() : "";
+  const searchForm = (
+    <form role="search" className="search" action="/players">
+      <Search aria-hidden size={18} />
+      <input type="search" name="q" defaultValue={q} placeholder="Search for players…" aria-label="Search players" />
+      <button type="submit" className="btn-primary">Search</button>
+    </form>
+  );
+
+  if (q) {
+    const found = await searchUsers(q);
+    return (
+      <div className="stack">
+        {searchForm}
+        <p className="faint">
+          {found.length === 0 ? `No players match “${q}”.` : `Players matching “${q}”`} <Link className="link" href="/players">Back to the leaderboard</Link>
+        </p>
+        <ul className="rows">
+          {found.map((p) => (
+            <li key={p.id} className="rank-row" style={{ gridTemplateColumns: "auto 1fr" }}>
+              {p.image ? (
+                <img className="avatar" src={p.image} alt="" width={36} height={36} style={{ width: 36, height: 36 }} />
+              ) : (
+                <span className="avatar" aria-hidden style={{ width: 36, height: 36, fontSize: 15 }}>{displayName(p).slice(0, 1).toUpperCase()}</span>
+              )}
+              <span className="stack-sm">
+                <Link className="player" href={`/profile/${p.id}`}>{displayName(p)}</Link>
+                {p.bio && <span className="faint clamp-1">{p.bio}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
   const players = await getPlayerLeaderboard(board);
 
   return (
     <div className="stack">
+      {searchForm}
       <nav aria-label="Leaderboard type" className="segmented" style={{ justifySelf: "start" }}>
         {BOARDS.map((b) => (
           <Link key={b.value} href={b.value === "combined" ? "/players" : `/players?board=${b.value}`} aria-current={board === b.value ? "true" : undefined}>

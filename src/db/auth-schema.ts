@@ -18,6 +18,11 @@ export const user = sqliteTable("user", {
     .notNull(),
   role: text("role").default("user").notNull(),
   username: text("username").unique(),
+  bio: text("bio"),
+  // Better Auth admin plugin: a banned user can't sign in until an admin lifts it (or it expires).
+  banned: integer("banned", { mode: "boolean" }).default(false),
+  banReason: text("ban_reason"),
+  banExpires: integer("ban_expires", { mode: "timestamp_ms" }),
 });
 
 export const session = sqliteTable(
@@ -34,6 +39,7 @@ export const session = sqliteTable(
       .notNull(),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
+    impersonatedBy: text("impersonated_by"),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),

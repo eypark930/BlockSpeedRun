@@ -34,6 +34,10 @@ async function main() {
     byName[normalizeItemName(item.readable)] = file;
   }
   await writeFile(path.join(outDir, "index.json"), JSON.stringify({ version, items: byName }));
+  // Also bundled into the app (src/lib/sprites.ts), so icon lookups need no filesystem at runtime
+  // (Cloudflare Workers has none). Committed; it only changes when minecraft-textures is upgraded.
+  const sorted = Object.fromEntries(Object.entries(byName).sort(([a], [b]) => a.localeCompare(b)));
+  await writeFile(path.join("src", "lib", "sprite-index.json"), JSON.stringify({ version, items: sorted }, null, 0) + "\n");
   console.log(`Sprites: ${Object.keys(byName).length} item icons for Minecraft ${version}.`);
 }
 

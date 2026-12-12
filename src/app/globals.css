@@ -725,3 +725,43 @@ a.pager-step:hover { color: var(--text); border-color: var(--border-strong); bac
   .pager-step { font-size: 0; gap: 0; padding: 0; }
   .pager-step svg { width: 18px; height: 18px; }
 }
+
+/* ---------- Accounts, submitting and moderation ---------- */
+
+input[type="checkbox"] { width: auto; accent-color: var(--grass); }
+label.row { display: flex; font-weight: 500; }
+.notice-success { background: rgb(127 211 106 / 0.1); border-color: rgb(127 211 106 / 0.35); color: var(--success); }
+.notice:not(.notice-danger):not(.notice-success) { border-color: var(--border-strong); color: var(--text-muted); }
+.tab[aria-current="page"] { background: var(--text); border-color: var(--text); color: var(--bg); }
+.clamp-1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40ch; }
+h3 { font-size: 0.95rem; font-weight: 700; color: var(--text); }
+
+.auth-page { max-width: 26rem; margin: 2rem auto 0; }
+.danger-zone { border-color: rgb(239 122 108 / 0.35); }
+
+/* Item picker on /submit */
+.pick-list { display: grid; gap: 0.4rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-weight: 600;
+}
+.pick:hover { border-color: var(--grass); color: var(--text); }
+.pick .faint { font-weight: 400; font-size: 0.82rem; }
+
+/* Notifications menu */
+.menu-footer { display: flex; justify-content: flex-end; padding-top: 0.4rem; border-top: 1px solid var(--border); margin-top: 0.4rem; }
+
+/* Admin */
+.bulk-bar { align-items: end; }
+.bulk-bar label.row { align-items: center; gap: 0.5rem; }
+.bulk-bar select { width: auto; }
+.report-list { display: grid; gap: 0.35rem; margin-top: 0.35rem; font-size: 0.85rem; max-width: 28rem; }
+tr[aria-current="true"] td { background: var(--surface-2); }
+.admin-actions { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); align-items: start; }
+.admin-actions > * { padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }

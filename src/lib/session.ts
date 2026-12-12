@@ -16,7 +16,9 @@ export type CurrentUser = {
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return null;
-  const u = session.user as typeof session.user & { username?: string | null; role?: string };
+  const u = session.user as typeof session.user & { username?: string | null; role?: string | null };
+  // Banning revokes sessions, but a cached session cookie could outlive that by a moment.
+  if (session.user.banned) return null;
   return {
     id: u.id,
     name: u.name,

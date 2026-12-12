@@ -1,15 +1,16 @@
-import { ChevronLeft, ExternalLink, Flag, Trophy } from "lucide-react";
+import { ChevronLeft, ExternalLink, Flag, Pencil, Trophy } from "lucide-react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { addComment, deleteComment, deleteRun, reportRun, setRunStatus } from "@/app/actions";
+import { addComment, deleteComment, deleteRun, reportRun, reviewRun, setRunStatus } from "@/app/actions";
 import { ActionForm, ConfirmButton } from "@/components/action-form";
 import { BlockImage } from "@/components/block-image";
-import { getComments, getRun, getRunRank } from "@/lib/queries";
+import { getComments, getReportsForRuns, getRun, getRunRank, hasReported } from "@/lib/queries";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { formatDate, formatTime } from "@/lib/time";
-import { isHttpUrl, videoEmbedUrl } from "@/lib/video";
+import { isHttpUrl, videoEmbed } from "@/lib/video";
 
 export async function generateMetadata({ params }: PageProps<"/runs/[id]">): Promise<Metadata> {
   const row = await getRun((await params).id);
@@ -24,22 +25,34 @@ export default function RunPage(props: PageProps<"/runs/[id]">) {
   );
 }
 
-async function RunDetails({ params }: PageProps<"/runs/[id]">) {
-  const { id } = await params;
+async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
   const [row, comments, me] = await Promise.all([getRun(id), getComments(id), getCurrentUser()]);
   if (!row) notFound();
   const { run, block, player } = row;
-  const rank = await getRunRank(run);
-  const embed = videoEmbedUrl(run.videoUrl);
-  const isOwner = me && run.userId === me.id;
+  const isOwner = Boolean(me && run.userId === me.id);
   const isAdmin = me?.role === "admin";
+  const [rank, reports, alreadyReported] = await Promise.all([
+    getRunRank(run),
+    isAdmin ? getReportsForRuns([run.id]).then((m) => m.get(run.id) ?? []) : [],
+    me && !isOwner ? hasReported(run.id, me.id) : false,
+  ]);
+  const embed = videoEmbed(run.videoUrl, (await headers()).get("host") ?? undefined);
   const seedLabel = run.seedType === "random" ? "Random Seed" : "Set Seed";
+  const boardHref = `/blocks/${block.id}${run.seedType === "set" ? "?seed=set" : ""}`;
 
   return (
     <div className="stack-lg">
-      <Link className="breadcrumb" href={`/blocks/${block.id}${run.seedType === "set" ? "?seed=set" : ""}`}>
+      <Link className="breadcrumb" href={boardHref}>
         <ChevronLeft aria-hidden size={14} /> {block.name} leaderboard
       </Link>
+
+      {sp.submitted && isOwner && (
+        <p role="status" className="notice notice-success">
+          Run submitted! It&rsquo;s live on the {block.name} leaderboard{rank === 1 ? " — and it’s the new world record" : rank ? ` at rank #${rank}` : ""}.
+        </p>
+      )}
+      {sp.edited && (isOwner || isAdmin) && <p role="status" className="notice notice-success">Run updated.</p>}
 
       <header className="item-hero">
         <BlockImage src={block.imageUrl} name={block.name} size="lg" />
@@ -64,19 +77,27 @@ async function RunDetails({ params }: PageProps<"/runs/[id]">) {
       </header>
 
       {run.status !== "verified" && (
-        <p role="note" className="notice notice-danger">
-          This run is hidden from leaderboards{run.status === "flagged" ? " while an admin reviews a report about it" : " because an admin rejected it"}.
-        </p>
+        <div role="note" className="notice notice-danger stack-sm">
+          <p>
+            This run is hidden from leaderboards
+            {run.status === "flagged" ? " while an admin reviews a report about it." : " because an admin rejected it."}
+          </p>
+          {run.status === "rejected" && run.reviewNote && (isOwner || isAdmin) && <p><strong>Reason:</strong> {run.reviewNote}</p>}
+          {isOwner && run.status === "flagged" && (
+            <p>You don&rsquo;t need to do anything. If the run follows the rules, an admin will put it back.</p>
+          )}
+        </div>
       )}
 
       <div className="run-layout">
         <section aria-label="Video" className="stack">
-          {embed ? (
-            <iframe className="video" src={embed} title={`${block.name} run video`} allow="encrypted-media; picture-in-picture" allowFullScreen />
-          ) : null}
+          {embed?.kind === "iframe" && (
+            <iframe className="video" src={embed.src} title={`${block.name} run video`} allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+          )}
+          {embed?.kind === "file" && <video className="video" src={embed.src} controls preload="metadata" />}
           {isHttpUrl(run.videoUrl) ? (
             <a className="link row" href={run.videoUrl} target="_blank" rel="noreferrer">
-              <ExternalLink aria-hidden size={15} /> Watch the video{embed ? " on YouTube" : ""}
+              <ExternalLink aria-hidden size={15} /> {embed ? `Open the video on ${embed.site}` : "Watch the video"}
             </a>
           ) : (
             // Some runs imported from the old site were submitted without a video link.
@@ -87,6 +108,7 @@ async function RunDetails({ params }: PageProps<"/runs/[id]">) {
         <aside className="panel stack">
           <dl className="facts">
             <div><dt>Submitted</dt><dd>{formatDate(run.createdAt)}</dd></div>
+            {run.editedAt && <div><dt>Edited</dt><dd>{formatDate(run.editedAt)}</dd></div>}
             {run.minecraftVersion && <div><dt>Version</dt><dd>{run.minecraftVersion}</dd></div>}
             <div><dt>Seed type</dt><dd>{seedLabel}</dd></div>
             {run.seed && <div><dt>Seed</dt><dd>{run.seed}</dd></div>}
@@ -95,28 +117,58 @@ async function RunDetails({ params }: PageProps<"/runs/[id]">) {
           </dl>
           {(isAdmin || isOwner) && (
             <div className="row wrap">
+              <Link className="btn btn-sm" href={`/runs/${run.id}/edit`}><Pencil aria-hidden size={14} /> Edit run</Link>
               {isAdmin && run.status !== "verified" && (
                 <form action={setRunStatus.bind(null, run.id, "verified")}><button className="btn-sm">Verify</button></form>
               )}
-              {isAdmin && run.status !== "rejected" && (
-                <form action={setRunStatus.bind(null, run.id, "rejected")}><button className="btn-sm">Reject</button></form>
-              )}
-              <form action={deleteRun.bind(null, run.id)}>
+              <form action={deleteRun.bind(null, run.id, boardHref)}>
                 <ConfirmButton label="Delete run" confirm="Delete this run? This cannot be undone." />
               </form>
             </div>
           )}
-          {me && !isOwner && (
+          {isAdmin && run.status !== "rejected" && (
             <details className="disclosure">
-              <summary className="muted"><Flag aria-hidden size={15} /> Report this run</summary>
-              <ActionForm action={reportRun} submitLabel="Send report" successMessage="Thanks. An admin will review this run.">
+              <summary className="muted">Reject this run</summary>
+              <ActionForm action={reviewRun} submitLabel="Reject run" successMessage="Run rejected.">
                 <input type="hidden" name="runId" value={run.id} />
-                <label>What’s wrong with it?<textarea name="reason" rows={3} required minLength={3} placeholder="For example: the F3 screen is never shown" /></label>
+                <input type="hidden" name="status" value="rejected" />
+                <label>Reason (shown to the runner)<textarea name="note" rows={2} maxLength={500} placeholder="For example: the F3 screen isn't shown at the start" /></label>
               </ActionForm>
             </details>
           )}
+          {me && !isOwner && run.status !== "rejected" && (
+            alreadyReported ? (
+              <p className="faint"><Flag aria-hidden size={14} /> You reported this run. Thanks!</p>
+            ) : (
+              <details className="disclosure">
+                <summary className="muted"><Flag aria-hidden size={15} /> Report this run</summary>
+                <p className="faint">Reporting hides the run from leaderboards until an admin reviews it. Only report runs that break the rules.</p>
+                <ActionForm action={reportRun} submitLabel="Send report" successMessage="Thanks. An admin will review this run.">
+                  <input type="hidden" name="runId" value={run.id} />
+                  <label>What’s wrong with it?<textarea name="reason" rows={3} required minLength={3} maxLength={500} placeholder="For example: the F3 screen is never shown" /></label>
+                </ActionForm>
+              </details>
+            )
+          )}
         </aside>
       </div>
+
+      {isAdmin && reports.length > 0 && (
+        <section className="stack panel" aria-labelledby="reports-heading">
+          <h2 id="reports-heading">Reports <span className="faint">{reports.length}</span></h2>
+          <ul className="rows">
+            {reports.map((r) => (
+              <li key={r.id} className="comment">
+                <span>
+                  <Link className="player" href={`/profile/${r.reporter.id}`}>{displayName(r.reporter)}</Link>{" "}
+                  <span className="faint">{formatDate(r.createdAt)}</span>
+                </span>
+                <p className="prose">{r.reason}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="stack" aria-labelledby="comments-heading">
         <h2 id="comments-heading">Comments <span className="faint">{comments.length}</span></h2>
@@ -128,6 +180,7 @@ async function RunDetails({ params }: PageProps<"/runs/[id]">) {
         ) : (
           <p className="muted"><Link className="link" href={`/login?next=${encodeURIComponent(`/runs/${run.id}`)}`}>Log in</Link> to comment.</p>
         )}
+        {comments.length === 0 && <p className="faint">No comments yet. Be the first!</p>}
         <ul className="rows">
           {comments.map(({ comment, author }) => (
             <li key={comment.id} className="comment">

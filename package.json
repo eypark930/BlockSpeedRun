@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "predev": "npm run db:demo:ensure && npm run sprites",
+    "predev": "npm run db:demo:ensure && npm run db:migrate && npm run sprites",
     "build": "next build",
     "prebuild": "npm run db:demo:ensure && npm run sprites",
     "start": "next start",
