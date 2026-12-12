@@ -36,11 +36,14 @@ export function listCategories() {
   return db.select().from(category).orderBy(asc(category.order), asc(category.name));
 }
 
-/** Blocks for the home grid with their verified run count and fastest time, busiest first. */
-type BlockFilter = { q?: string; category?: string };
+/**
+ * Blocks for the home grid with their verified run count and fastest time, busiest first.
+ * `seedType` narrows the run count, fastest time and so the order to that board.
+ */
+type BlockFilter = { q?: string; category?: string; seedType?: SeedType };
 
 export async function listBlocks(filter: BlockFilter) {
-  return blockListQuery(blockWhere(filter));
+  return blockListQuery(blockWhere(filter), filter.seedType);
 }
 
 /**
@@ -52,7 +55,7 @@ export async function listBlocksPage(filter: BlockFilter & { page: number; pageS
   const [{ total }] = await db.select({ total: count() }).from(block).where(where);
   const pages = Math.max(1, Math.ceil(total / filter.pageSize));
   const page = Math.min(Math.max(1, Math.floor(filter.page) || 1), pages);
-  const items = await blockListQuery(where)
+  const items = await blockListQuery(where, filter.seedType)
     .limit(filter.pageSize)
     .offset((page - 1) * filter.pageSize);
   return { items, total, page, pages };
@@ -65,12 +68,13 @@ function blockWhere({ q, category: cat }: BlockFilter) {
   return filters.length ? and(...filters) : undefined;
 }
 
-function blockListQuery(where: ReturnType<typeof blockWhere>) {
+function blockListQuery(where: ReturnType<typeof blockWhere>, seedType?: SeedType) {
+  const time = seedType ? sql`case when ${run.seedType} = ${seedType} then ${run.timeMs} end` : sql`${run.timeMs}`;
   const stats = db
     .select({
       blockId: run.blockId,
-      runCount: count().as("run_count"),
-      bestMs: sql<number>`min(${run.timeMs})`.as("best_ms"),
+      runCount: count(time).as("run_count"),
+      bestMs: sql<number | null>`min(${time})`.as("best_ms"),
     })
     .from(run)
     .where(eq(run.status, "verified"))
@@ -104,8 +108,8 @@ export async function getAllBlockIdsAndNames() {
 
 // ---------- Runs ----------
 
-/** Match the home grid's fastest verified time across both seed types. */
-export function getPopularRecords(blockIds: string[]) {
+/** The world record on one seed type for each of the given blocks. */
+export function getPopularRecords(blockIds: string[], seedType: SeedType) {
   const ranked = db
     .select({
       blockId: run.blockId,
@@ -119,7 +123,7 @@ export function getPopularRecords(blockIds: string[]) {
     })
     .from(run)
     .leftJoin(user, eq(user.id, run.userId))
-    .where(and(eq(run.status, "verified"), inArray(run.blockId, blockIds)))
+    .where(and(eq(run.status, "verified"), eq(run.seedType, seedType), inArray(run.blockId, blockIds)))
     .as("ranked");
   return db.select().from(ranked).where(eq(ranked.place, 1));
 }

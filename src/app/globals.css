@@ -398,6 +398,15 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
   padding: clamp(0.5rem, 1.2cqw, 1rem) var(--page-x) 0;
 }
 .hero-title > * { max-width: 44rem; }
+.hero-seed { display: grid; justify-items: start; align-content: center; gap: 0.5rem; margin-top: 0.5rem; }
+.hero-seed-label { color: var(--text-muted); font-size: 0.85rem; font-weight: 600; }
+.hero-seed .segmented a { padding: 0.65rem 1.4rem; font-size: 1rem; white-space: nowrap; }
+/* Wide screens: the seed buttons sit beside the title and description. */
+@media (min-width: 62rem) {
+  .hero-title { grid-template-columns: minmax(0, 44rem) 1fr; column-gap: 1.5rem; }
+  .hero-title > :not(.hero-seed) { grid-column: 1; }
+  .hero-seed { grid-column: 2; grid-row: 1 / span 2; justify-self: center; justify-items: center; align-self: center; margin-top: 0; }
+}
 .hero-title h1 {
   font-size: clamp(2rem, 1.35rem + 2.4vw, 3.25rem);
   letter-spacing: -0.025em;
