@@ -79,7 +79,7 @@ export default function RulesPage() {
           <ul>
             <li><strong>Start:</strong> the first frame you can move in the new world, once it has finished loading.</li>
             <li><strong>End:</strong> the first frame the item is in your inventory or hotbar. Crafted items count when you take them out of the result slot. An item in a chest or furnace doesn&rsquo;t count until you pick it up.</li>
-            <li>Use in-game time (IGT) from the SpeedRunIGT mod if you have it. Otherwise use real time (RTA) read from your video. Say which one you used in the notes.</li>
+            <li>Use in-game time (IGT) from the SpeedRunIGT mod or the <Link className="link" href="/mod">BlockSpeedRun Timer</Link> if you have one. Otherwise use real time (RTA) read from your video. Say which one you used in the notes.</li>
             <li>With RTA the clock keeps running while the game is paused. With IGT, pauses aren&rsquo;t counted, but don&rsquo;t pause to plan or look around. Runs that abuse pausing get retimed with RTA.</li>
             <li>Enter the time down to the millisecond if you can. Moderators may retime a run from the video.</li>
           </ul>
