@@ -1,0 +1,34 @@
+// Cloudflare Worker that runs the site (built by @opennextjs/cloudflare).
+// See the "Deploying to Cloudflare" section of README.md.
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "blockspeedrun",
+	"main": ".open-next/worker.js",
+	"compatibility_date": "2026-12-08",
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"observability": { "enabled": true },
+	"services": [
+		{
+			// Self-reference the adapter uses for caching; must match "name" above.
+			"binding": "WORKER_SELF_REFERENCE",
+			"service": "blockspeedrun"
+		}
+	],
+	"r2_buckets": [
+		{
+			// Uploaded block art and profile pictures (src/lib/storage.ts).
+			"binding": "UPLOADS",
+			"bucket_name": "blockspeedrun-uploads"
+		},
+		{
+			// Next.js page cache (https://opennext.js.org/cloudflare/caching).
+			"binding": "NEXT_INC_CACHE_R2_BUCKET",
+			"bucket_name": "blockspeedrun-opennext-cache"
+		}
+	]
+	// Secrets (DATABASE_URL, BETTER_AUTH_SECRET, …) are set with `npx wrangler secret put`, never here.
+}

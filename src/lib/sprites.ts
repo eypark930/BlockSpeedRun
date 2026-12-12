@@ -1,25 +1,13 @@
 import "server-only";
-import { readFileSync } from "node:fs";
-import path from "node:path";
+// Written by `npm run sprites`, which runs before dev, build and typecheck. Imported rather than
+// read from disk so it is bundled into the server: on Cloudflare the public folder isn't on disk.
+import spriteIndex from "../../public/sprites/index.json";
 import { itemNameKeys } from "./item-name";
 
-let items: Record<string, string> | null = null;
-
-function load() {
-  if (items) return items;
-  try {
-    const file = path.join(process.cwd(), "public", "sprites", "index.json");
-    items = (JSON.parse(readFileSync(file, "utf8")) as { items: Record<string, string> }).items;
-  } catch {
-    // Sprites not built yet (`npm run sprites`); blocks fall back to their stored image.
-    items = {};
-  }
-  return items;
-}
+const items: Record<string, string> = spriteIndex.items;
 
 /** The icon for an item by its in-game name, e.g. "Oak Log" → "/sprites/oak_log.png". */
 export function spriteFor(name: string): string | null {
-  const items = load();
   const file = itemNameKeys(name)
     .map((key) => items[key])
     .find(Boolean);

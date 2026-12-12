@@ -8,6 +8,8 @@
     "build": "next build",
     "prebuild": "npm run db:demo:ensure && npm run sprites",
     "start": "next start",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "lint": "eslint",
     "sprites": "tsx scripts/build-sprites.ts",
     "db:generate": "drizzle-kit generate",
@@ -21,10 +23,12 @@
     "make-admin": "tsx --env-file-if-exists=.env scripts/make-admin.ts",
     "import:base44": "tsx --env-file-if-exists=.env scripts/import-base44.ts",
     "import:runs": "tsx --env-file-if-exists=.env scripts/import-runs.ts",
+    "pretypecheck": "npm run sprites",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0",
+    "@opennextjs/cloudflare": "^1.21.0",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.90.0",
@@ -36,6 +40,7 @@
   },
   "devDependencies": {
     "@better-auth/cli": "^1.4.22",
+    "@cloudflare/workers-types": "^5.20261210.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -46,6 +51,7 @@
     "minecraft-textures": "^26.3.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.173.1"
   }
 }
