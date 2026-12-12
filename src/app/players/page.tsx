@@ -3,7 +3,8 @@ import { Search, Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { getPlayerLeaderboard, searchUsers, type PlayerBoard } from "@/lib/queries";
+import { getPlayerLeaderboard, searchRunNames, searchUsers, type PlayerBoard } from "@/lib/queries";
+import { playerHref } from "@/lib/player-link";
 import { displayName } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Player Leaderboard" };
@@ -41,12 +42,12 @@ async function PlayerList({ searchParams }: Pick<PageProps<"/players">, "searchP
   );
 
   if (q) {
-    const found = await searchUsers(q);
+    const [found, names] = await Promise.all([searchUsers(q), searchRunNames(q)]);
     return (
       <div className="stack">
         {searchForm}
         <p className="faint">
-          {found.length === 0 ? `No players match “${q}”.` : `Players matching “${q}”`} <Link className="link" href="/players">Back to the leaderboard</Link>
+          {found.length + names.length === 0 ? `No players match “${q}”.` : `Players matching “${q}”`} <Link className="link" href="/players">Back to the leaderboard</Link>
         </p>
         <ul className="rows">
           {found.map((p) => (
@@ -59,6 +60,15 @@ async function PlayerList({ searchParams }: Pick<PageProps<"/players">, "searchP
               <span className="stack-sm">
                 <Link className="player" href={`/profile/${p.id}`}>{displayName(p)}</Link>
                 {p.bio && <span className="faint clamp-1">{p.bio}</span>}
+              </span>
+            </li>
+          ))}
+          {names.map((n) => (
+            <li key={`name:${n.name.toLowerCase()}`} className="rank-row" style={{ gridTemplateColumns: "auto 1fr" }}>
+              <span className="avatar" aria-hidden style={{ width: 36, height: 36, fontSize: 15 }}>{n.name.slice(0, 1).toUpperCase()}</span>
+              <span className="stack-sm">
+                <Link className="player" href={playerHref(null, n.name)}>{n.name}</Link>
+                <span className="faint">{n.runs} {n.runs === 1 ? "run" : "runs"}</span>
               </span>
             </li>
           ))}
@@ -88,7 +98,7 @@ async function PlayerList({ searchParams }: Pick<PageProps<"/players">, "searchP
             return (
               <li key={p.user_id ?? `name:${p.player_name}`} className={`rank-row no-slot${i === 0 ? " is-first" : ""}`}>
                 <span className="rank">{i === 0 ? <Trophy aria-label="1st" size={18} /> : i + 1}</span>
-                {p.user_id ? <Link className="player" href={`/profile/${p.user_id}`}>{name}</Link> : <span className="player">{name}</span>}
+                <Link className="player" href={playerHref(p.user_id, p.player_name)}>{name}</Link>
                 <span className="muted"><strong className="time">{p.records}</strong> {p.records === 1 ? "record" : "records"}</span>
               </li>
             );

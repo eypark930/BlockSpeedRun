@@ -31,7 +31,7 @@ function LoginFormInner({ socialProviders }: { socialProviders: (keyof typeof LA
     setError(null);
     setPending(true);
     const fd = new FormData(e.currentTarget);
-    const email = String(fd.get("email"));
+    const email = String(fd.get("email")).trim();
     const password = String(fd.get("password"));
     const { error } =
       mode === "signIn"
@@ -66,7 +66,14 @@ function LoginFormInner({ socialProviders }: { socialProviders: (keyof typeof LA
             <small className="faint">Shown on leaderboards. {USERNAME_HINT}</small>
           </label>
         )}
-        <label>Email<input type="email" name="email" required autoComplete="email" /></label>
+        {mode === "signIn" ? (
+          <label>
+            Email or username
+            <input name="email" required autoComplete="username" autoCapitalize="none" spellCheck={false} />
+          </label>
+        ) : (
+          <label>Email<input type="email" name="email" required autoComplete="email" /></label>
+        )}
         <label>
           Password
           <input type="password" name="password" required minLength={8} autoComplete={mode === "signIn" ? "current-password" : "new-password"} />

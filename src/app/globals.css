@@ -716,10 +716,84 @@ dialog::backdrop { background: rgb(5 7 10 / 0.7); }
 dialog[open] { animation: dialog-in 260ms var(--ease-out); }
 @keyframes dialog-in { from { opacity: 0; scale: 0.96; } }
 
-.spin-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
-.spin-slots li { display: grid; justify-items: center; gap: 0.35rem; text-align: center; font-size: 0.78rem; color: var(--text-muted); }
-.spin-slots li[aria-current="true"] { color: var(--text); font-weight: 700; }
-.spin-slots li[aria-current="true"] .slot { box-shadow: inset 2px 2px 0 rgb(0 0 0 / 0.35), 0 0 0 2px var(--gold); }
+/* ---------- Rules page ---------- */
+
+.rules-toc { justify-self: start; padding: 1rem 1.25rem; }
+.rules-toc h2 { font-size: 0.78rem; font-weight: 700; margin-bottom: 0.4rem; }
+.rules-toc ol { display: grid; gap: 0.2rem; padding-left: 1.25rem; list-style: decimal; color: var(--text-faint); }
+.rules-toc a { color: var(--text-muted); font-weight: 600; }
+.rules-toc a:hover { color: var(--grass-strong); }
+@media (min-width: 62rem) {
+  .rules-toc ol { grid-template-columns: repeat(2, minmax(12rem, auto)); column-gap: 2.5rem; }
+}
+
+.rules-doc { display: grid; gap: 2.25rem; max-width: 46rem; }
+.rules-doc section { display: grid; gap: 0.75rem; scroll-margin-top: 5rem; }
+.rules-doc h3 { margin-top: 0.4rem; font-size: 1rem; }
+.rules-doc ul { display: grid; gap: 0.45rem; padding-left: 1.2rem; list-style: disc; color: var(--text-muted); }
+.rules-doc ul li::marker { color: var(--grass); }
+.rules-doc strong, .rules-doc em { color: var(--text); }
+.rules-doc em { font-style: normal; font-weight: 600; }
+.rules-doc code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  padding: 0.05rem 0.3rem;
+  border-radius: 4px;
+  background: var(--surface-3);
+  color: var(--text);
+}
+.rules-steps { display: grid; gap: 0.75rem; counter-reset: step; }
+.rules-steps li {
+  counter-increment: step;
+  position: relative;
+  min-height: 1.75rem;
+  padding-left: 2.6rem;
+  color: var(--text-muted);
+}
+.rules-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  color: var(--grass-strong);
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+/* Lucky Spin: one item at a time. While spinning it flicks through items; the winner is a link. */
+.spin-card {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.75rem;
+  min-height: 15rem;
+  padding: 1.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  text-align: center;
+}
+.spin-name { font-size: 1.15rem; font-weight: 700; color: var(--text-muted); min-height: 1.6em; }
+.spin-card.is-spinning .spin-name { color: var(--text-faint); }
+.spin-card.is-winner {
+  border-color: rgb(240 192 80 / 0.55);
+  background: linear-gradient(var(--gold-soft), var(--gold-soft)), var(--surface-2);
+  transition: border-color 150ms, transform 150ms var(--ease-out);
+  animation: spin-land 320ms var(--ease-out);
+}
+.spin-card.is-winner .spin-name { color: var(--text); }
+.spin-card.is-winner .slot { box-shadow: inset 2px 2px 0 rgb(0 0 0 / 0.35), 0 0 0 2px var(--gold); }
+.spin-card.is-winner:hover { border-color: var(--gold); }
+.spin-card.is-winner:active { transform: scale(0.98); }
+.spin-card.is-winner:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.spin-go { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; font-weight: 700; color: var(--gold); }
+@keyframes spin-land { from { scale: 0.94; } }
 
 /* ---------- Tables (admin) ---------- */
 

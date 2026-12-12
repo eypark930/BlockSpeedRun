@@ -10,7 +10,7 @@ web
 
 Primarily casual Minecraft players, many of them younger and new to speedrunning, who race to get a specific block or item as fast as possible for fun and to beat the posted time. A smaller but important group are people from the Minecraft speedrunning scene, who care about the rules, verification and exact timing. The site must welcome the first group without losing the trust of the second.
 
-Admins (the site's owners) review flagged runs and maintain the block catalog, categories, rules and tips.
+Admins (the site's owners) review flagged runs and maintain the block catalog, categories and rule notes.
 
 ## Product Purpose
 
@@ -21,14 +21,14 @@ BlockSpeedRun hosts a leaderboard for obtaining any Minecraft block or item. Pla
 - **Any item, any block:** a leaderboard for every one of roughly 1,700 Minecraft items, so there is always a record within reach.
 - **Instant submissions:** runs go live immediately; the community reports suspicious runs, which hides them until an admin reviews them. There is no wait for a moderator.
 - **Quick, bite-sized runs:** most runs last seconds to minutes, so anyone can try one in a single sitting.
-- **Community and social:** following players, a feed of new world records, comments on runs, and Lucky Spin random challenges.
+- **Community and social:** following players, a feed of new runs with world records marked, comments on runs, and Lucky Spin random challenges.
 
 ## Operating Context
 
 - Players record runs in Minecraft and upload the video elsewhere (usually YouTube), then submit the link with their time, Minecraft version, seed type (random or set seed) and optional seed and notes.
 - Each item has separate random-seed and set-seed leaderboards. Leaderboards list every verified run, so a player can appear more than once; the fastest is the world record.
 - Players are ranked site-wide by the number of world records they hold (combined, random seed, set seed).
-- The rules follow speedrun.com conventions (F3 screen shown, approved launchers and mods, timing from world load) and are edited by admins on the site.
+- The rules follow speedrun.com conventions (F3 screen shown, approved mods, timing from world load). They live in the Rules page code; admins add extra notes below them on the site.
 - The community gathers in a Discord server, which is also where players report bugs. The site is labelled beta.
 
 ## Capabilities and Constraints

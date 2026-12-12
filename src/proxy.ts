@@ -12,7 +12,8 @@ const LEGACY: Record<string, (id: string | null) => string | null> = {
   "/Profile": (id) => (id ? `/profile/${id}` : "/profile"),
   "/Feed": () => "/feed",
   "/Rules": () => "/rules",
-  "/Tips": () => "/tips",
+  "/Tips": () => "/rules",
+  "/tips": () => "/rules",
   "/PlayerLeaderboard": () => "/players",
   "/ManageRuns": () => "/admin",
 };
@@ -25,5 +26,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/Home", "/BlockLeaderboard", "/RunDetails", "/Profile", "/Feed", "/Rules", "/Tips", "/PlayerLeaderboard", "/ManageRuns"],
+  matcher: ["/Home", "/BlockLeaderboard", "/RunDetails", "/Profile", "/Feed", "/Rules", "/Tips", "/tips", "/PlayerLeaderboard", "/ManageRuns"],
 };

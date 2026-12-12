@@ -8,7 +8,6 @@ const LINKS = [
   { href: "/feed", label: "Feed" },
   { href: "/players", label: "Players" },
   { href: "/rules", label: "Rules" },
-  { href: "/tips", label: "Tips" },
 ];
 
 function isActive(pathname: string, href: string) {

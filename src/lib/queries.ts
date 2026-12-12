@@ -213,19 +213,24 @@ const worldRecordsCte = sql`
     where r.status = 'verified'
   )`;
 
-/** Newest world records first, for the feed. */
-export async function getRecentWorldRecords(q?: string, limit = 100) {
+/**
+ * Newest verified runs first, for the feed. `is_wr` marks a run that is the current world record
+ * on its item and seed type; `wrOnly` keeps just those.
+ */
+export async function getRecentRuns({ q, wrOnly = false, limit = 100 }: { q?: string; wrOnly?: boolean; limit?: number }) {
   const search = q ? sql`and b.name like ${`%${q}%`}` : sql``;
-  return db.all<WorldRecordRow>(sql`
+  const onlyWr = wrOnly ? sql`and ranked.pos = 1` : sql``;
+  return db.all<WorldRecordRow & { is_wr: number }>(sql`
     ${worldRecordsCte}
     select ranked.id as run_id, b.id as block_id, b.name as block_name, b.category as block_category,
       b.image_url as block_image_url, ranked.time_ms, ranked.seed_type, ranked.minecraft_version,
-      ranked.created_at, ranked.player_name, u.id as user_id, u.username, u.name as user_name
+      ranked.created_at, ranked.player_name, u.id as user_id, u.username, u.name as user_name,
+      (ranked.pos = 1) as is_wr
     from ranked
     join ${block} b on b.id = ranked.block_id
     left join ${user} u on u.id = ranked.user_id
-    where ranked.pos = 1 ${search}
-    order by ranked.created_at desc
+    where 1 = 1 ${onlyWr} ${search}
+    order by ranked.created_at desc, ranked.id
     limit ${limit}`);
 }
 
@@ -301,6 +306,27 @@ export async function getUserProfile(id: string) {
   };
 }
 
+/**
+ * A player without an account, known only by the name on their runs (most imported runs).
+ * Matches the Players leaderboard, which groups these runs by name ignoring case.
+ */
+export async function getNamedPlayerProfile(name: string) {
+  const [runs, wrRows] = await Promise.all([
+    db
+      .select({ run, block: { id: block.id, name: block.name, category: block.category, imageUrl: block.imageUrl } })
+      .from(run)
+      .innerJoin(block, eq(block.id, run.blockId))
+      .where(and(sql`${run.userId} is null`, sql`lower(${run.playerName}) = ${name.toLowerCase()}`, eq(run.status, "verified")))
+      .orderBy(desc(run.createdAt)),
+    db.all<{ run_id: string }>(sql`
+      ${worldRecordsCte}
+      select ranked.id as run_id from ranked
+      where ranked.pos = 1 and ranked.user_id is null and lower(ranked.player_name) = ${name.toLowerCase()}`),
+  ]);
+  if (runs.length === 0) return null;
+  return { name: runs[0].run.playerName, runs, worldRecordRunIds: new Set(wrRows.map((r) => r.run_id)) };
+}
+
 export async function isFollowing(followerId: string, followingId: string) {
   const [row] = await db
     .select({ id: follow.id })
@@ -339,7 +365,7 @@ export async function getNotifications(userId: string, limit = 20) {
   return rows.map((r) => ({ ...r, blockName: r.run ? (blockName.get(r.run.blockId) ?? null) : null }));
 }
 
-// ---------- Settings (rules, tips) ----------
+// ---------- Settings (rules) ----------
 
 export async function getSetting(key: string) {
   const [row] = await db.select().from(setting).where(eq(setting.key, key)).limit(1);
@@ -356,6 +382,17 @@ export async function searchUsers(q: string, limit = 30) {
     .from(user)
     .where(and(sql`(${user.username} like ${pattern} or ${user.name} like ${pattern})`, sql`coalesce(${user.banned}, 0) = 0`))
     .orderBy(asc(sql`lower(coalesce(${user.username}, ${user.name}))`))
+    .limit(limit);
+}
+
+/** Names on runs without an account (e.g. imported runs) that match, with how many runs each has. */
+export function searchRunNames(q: string, limit = 30) {
+  return db
+    .select({ name: sql<string>`min(${run.playerName})`, runs: count() })
+    .from(run)
+    .where(and(sql`${run.userId} is null`, eq(run.status, "verified"), like(run.playerName, `%${q}%`)))
+    .groupBy(sql`lower(${run.playerName})`)
+    .orderBy(asc(sql`lower(${run.playerName})`))
     .limit(limit);
 }
 

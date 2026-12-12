@@ -161,7 +161,7 @@ export const upload = sqliteTable("upload", {
   createdAt: createdAt(),
 });
 
-// Admin-editable site copy, e.g. key "rules" and "tips" (Markdown).
+// Admin-editable site copy, e.g. key "rules" (plain text). Old "tips" rows are unused.
 export const setting = sqliteTable("setting", {
   key: text("key").primaryKey(),
   value: text("value").notNull().default(""),

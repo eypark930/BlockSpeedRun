@@ -8,6 +8,7 @@ import { addComment, deleteComment, deleteRun, reportRun, reviewRun, setRunStatu
 import { ActionForm, ConfirmButton } from "@/components/action-form";
 import { BlockImage } from "@/components/block-image";
 import { getComments, getReportsForRuns, getRun, getRunRank, hasReported } from "@/lib/queries";
+import { playerHref } from "@/lib/player-link";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { formatDate, formatTime } from "@/lib/time";
 import { isHttpUrl, videoEmbed } from "@/lib/video";
@@ -63,7 +64,7 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
             {player ? (
               <Link className="player" href={`/profile/${player.id}`}>{displayName(player)}</Link>
             ) : (
-              <span className="player">{run.playerName}</span>
+              <Link className="player" href={playerHref(null, run.playerName)}>{run.playerName}</Link>
             )}
             {" · "}{seedLabel}
           </p>

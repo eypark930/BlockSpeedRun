@@ -1,14 +1,14 @@
 /**
  * Seeds the local database with the site's categories, every obtainable Minecraft item from
- * scripts/catalog.json, and placeholder rules/tips.
+ * scripts/catalog.json. (The rules live in src/app/rules; admins can add notes from Manage → Rules.)
  * Safe to re-run: existing rows are left alone, and items are matched by name (aliases and
  * "Diamond Block"/"Block of Diamond" count as the same item), so nothing is added twice.
- *   npm run db:seed              categories, items, settings
+ *   npm run db:seed              categories and items
  *   npm run db:seed -- --demo    also adds demo players ("demo_…") and runs, for local design work
  */
 import { inArray, like } from "drizzle-orm";
 import { db } from "../src/db";
-import { block, category, run, setting, user } from "../src/db/schema";
+import { block, category, run, user } from "../src/db/schema";
 import { itemNameKeys, normalizeItemName } from "../src/lib/item-name";
 import { CATEGORIES, loadCatalog } from "./item-catalog";
 
@@ -35,14 +35,7 @@ async function seedBase() {
     .map((item) => ({ name: item.name, category: item.category }));
   for (let i = 0; i < items.length; i += 200) await db.insert(block).values(items.slice(i, i + 200));
 
-  await db
-    .insert(setting)
-    .values([
-      { key: "rules", value: "Rules go here. An admin can edit this page from Manage → Rules." },
-      { key: "tips", value: "Tips go here. An admin can edit this page from Manage → Tips." },
-    ])
-    .onConflictDoNothing();
-  console.log(`Seeded categories, ${items.length} new items (Minecraft ${catalog.version}) and settings.`);
+  console.log(`Seeded categories and ${items.length} new items (Minecraft ${catalog.version}).`);
 }
 
 /** Fake players and runs, clearly marked, so leaderboards have something to show locally. */
