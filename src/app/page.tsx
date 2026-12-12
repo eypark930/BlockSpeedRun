@@ -1,14 +1,15 @@
-import { ChevronRight, Search } from "lucide-react";
+import { CalendarDays, ChevronRight, Search, Trophy } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BiomePanorama } from "@/components/biome-panorama";
 import { BlockImage } from "@/components/block-image";
 import { Pager } from "@/components/pager";
-import { getSiteStats, listBlocksPage, listCategories } from "@/lib/queries";
+import { getPopularRecords, getSiteStats, listBlocksPage, listCategories } from "@/lib/queries";
+import { displayName } from "@/lib/session";
 import { formatTime, splitTime } from "@/lib/time";
 
-/** Items on the default Popular tab. */
-const POPULAR_COUNT = 10;
+const PODIUM_SIZE = 3;
+const POPULAR_COUNT = PODIUM_SIZE + 10;
 /** Items per page: divides evenly into rows of 2, 3, 4, 5 or 6 tiles. */
 const PAGE_SIZE = 60;
 
@@ -48,6 +49,7 @@ async function BlockBrowser({ searchParams }: Pick<PageProps<"/">, "searchParams
   const { total, page, pages } = result;
   // Popular lists only items someone has actually run.
   const blocks = popular ? result.items.filter((b) => b.runCount > 0) : result.items;
+  const grid = popular ? blocks.slice(PODIUM_SIZE) : blocks;
 
   const listHref = (cat: string, p = 1, hash = "") => {
     const params = new URLSearchParams();
@@ -95,6 +97,7 @@ async function BlockBrowser({ searchParams }: Pick<PageProps<"/">, "searchParams
         </nav>
       </div>
 
+      {popular && blocks.length > 0 && <Podium items={blocks.slice(0, PODIUM_SIZE)} />}
       {blocks.length === 0 ? (
         popular ? (
           <div className="panel stack-sm">
@@ -108,9 +111,9 @@ async function BlockBrowser({ searchParams }: Pick<PageProps<"/">, "searchParams
             <p className="muted">Try a shorter search, or pick another category.</p>
           </div>
         )
-      ) : (
+      ) : grid.length > 0 && (
         <ul className="item-grid">
-          {blocks.map((b) => {
+          {grid.map((b) => {
             const hasWr = b.bestMs != null;
             const split = hasWr ? splitTime(b.bestMs!) : null;
             return (
@@ -150,6 +153,82 @@ async function BlockBrowser({ searchParams }: Pick<PageProps<"/">, "searchParams
         ) : (
           <Pager page={page} pages={pages} href={pageHref} summary={summary} />
         ))}
+      {popular && <DailyChallenge />}
     </div>
+  );
+}
+
+type Items = Awaited<ReturnType<typeof listBlocksPage>>["items"];
+
+async function Podium({ items }: { items: Items }) {
+  const records = await getPopularRecords(items.map((item) => item.id));
+  return (
+    <section className="stack" aria-labelledby="popular-title">
+      <h2 id="popular-title">Most popular runs</h2>
+      <ol className="podium">
+        {items.map((item, index) => {
+          const record = records.find((r) => r.blockId === item.id);
+          return (
+            <li key={item.id} className="item-tile podium-step">
+              <div className="podium-rank">
+                <Trophy size={18} aria-hidden /> #{index + 1}
+                <span>{item.runCount} {item.runCount === 1 ? "submission" : "submissions"}</span>
+              </div>
+              <BlockImage src={item.imageUrl} name={item.name} />
+              <div className="item-body">
+                <h3><Link href={`/blocks/${item.id}`}>{item.name}</Link></h3>
+                {record && (
+                  <>
+                    <div className="item-time-row">
+                      <span className="time">{formatTime(record.timeMs)}</span>
+                      <abbr className="wr-tag" title="World record">WR</abbr>
+                    </div>
+                    <span className="muted">by {displayName(record, record.playerName)}</span>
+                  </>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+const sampleTimes = [
+  { runner: "BirchDash", ms: 48327 },
+  { runner: "CaveSkip", ms: 51204 },
+  { runner: "RedstoneFox", ms: 56790 },
+];
+
+function DailyChallenge() {
+  return (
+    <section className="daily" aria-labelledby="daily-title">
+      <div className="stack">
+        <h2 id="daily-title" className="row"><CalendarDays aria-hidden /> Daily challenge</h2>
+        <div className="row">
+          <BlockImage name="Golden Apple" src={null} size="lg" />
+          <div className="stack-sm">
+            <h3>Obtain a Golden Apple</h3>
+            <p className="muted">Random seed</p>
+          </div>
+        </div>
+      </div>
+      <div className="stack-sm">
+        <div className="row spread wrap">
+          <h3>Today’s top 3</h3>
+          <span className="muted">Preview · Sample times</span>
+        </div>
+        <ol>
+          {sampleTimes.map(({ runner, ms }, index) => (
+            <li key={runner} className="row">
+              <strong>#{index + 1}</strong>
+              <span className="grow">{runner}</span>
+              <span className="time">{formatTime(ms)}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
   );
 }

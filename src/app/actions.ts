@@ -26,6 +26,7 @@ import { auth } from "@/lib/auth";
 import { getFollowerIds, getWorldRecordHolder } from "@/lib/queries";
 import { displayName, getCurrentUser, requireAdmin, type CurrentUser } from "@/lib/session";
 import { blockArt } from "@/lib/sprites";
+import { rateLimitError } from "@/lib/rate-limit";
 import { saveImage } from "@/lib/storage";
 import { toMs } from "@/lib/time";
 import { usernameError } from "@/lib/username";
@@ -126,6 +127,9 @@ export async function submitRun(_: FormState, formData: FormData): Promise<FormS
     .where(and(eq(run.blockId, blockId), eq(run.videoUrl, values.videoUrl), eq(run.userId, me.id)))
     .limit(1);
   if (duplicate) return { error: "You've already submitted a run with this video for this item." };
+
+  const limited = await rateLimitError("submission", me);
+  if (limited) return { error: limited };
 
   const recordBefore = await getWorldRecordHolder(blockId, values.seedType);
 
@@ -242,6 +246,8 @@ export async function reportRun(_: FormState, formData: FormData): Promise<FormS
   if (!target) return { error: "That run no longer exists." };
   if (target.userId === me.id) return { error: "You can't report your own run. Edit or delete it instead." };
   if (target.status === "rejected") return { error: "An admin has already rejected this run." };
+  const limited = await rateLimitError("report", me);
+  if (limited) return { error: limited };
 
   const inserted = await db
     .insert(report)
@@ -272,6 +278,8 @@ export async function addComment(_: FormState, formData: FormData): Promise<Form
   if (!parsed.success) return { error: firstError(parsed.error) };
   const [target] = await db.select({ userId: run.userId }).from(run).where(eq(run.id, parsed.data.runId)).limit(1);
   if (!target) return { error: "That run no longer exists." };
+  const limited = await rateLimitError("comment", me);
+  if (limited) return { error: limited };
   await db.insert(comment).values({ ...parsed.data, userId: me.id });
   if (target.userId && target.userId !== me.id) {
     await notify([{ userId: target.userId, type: "new_comment", actorId: me.id, runId: parsed.data.runId }]);

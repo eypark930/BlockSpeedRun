@@ -67,7 +67,7 @@ export const run = sqliteTable(
   },
   (t) => [
     index("run_block_idx").on(t.blockId, t.status, t.seedType, t.timeMs),
-    index("run_user_idx").on(t.userId),
+    index("run_user_idx").on(t.userId, t.createdAt),
     index("run_created_idx").on(t.createdAt),
   ],
 );
@@ -129,7 +129,7 @@ export const comment = sqliteTable(
     text: text("text").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("comment_run_idx").on(t.runId)],
+  (t) => [index("comment_run_idx").on(t.runId), index("comment_user_idx").on(t.userId, t.createdAt)],
 );
 
 export const report = sqliteTable(
@@ -145,7 +145,10 @@ export const report = sqliteTable(
     reason: text("reason").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("report_once_idx").on(t.runId, t.reporterId)],
+  (t) => [
+    uniqueIndex("report_once_idx").on(t.runId, t.reporterId),
+    index("report_reporter_idx").on(t.reporterId, t.createdAt),
+  ],
 );
 
 // Uploaded images (avatars, block art). Kept in the database so uploads work on any host,

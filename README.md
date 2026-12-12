@@ -81,6 +81,7 @@ The header also has the Discord link (`NEXT_PUBLIC_DISCORD_INVITE_URL`), the BET
 - **Notifications**: followers get one when a player submits a run; players get one when someone follows them, comments on their run or takes their world record, and when an admin rejects or restores their run.
 - **Moderation**: a report hides a run until an admin decides. A rejection can carry a reason, which the runner sees on the run and on their profile. Banned players can't log in (Better Auth admin plugin); a ban can also hide all of their runs.
 - **Accounts**: email and password (username chosen at sign-up, unique ignoring case), plus Google and Discord when configured. Password reset emails go through Resend when `RESEND_API_KEY` is set and are printed to the server log otherwise.
+- **Rate limits** (`src/lib/rate-limit.ts`): each player can submit 5 runs per 10 minutes and 30 per day, post 5 comments per minute and 60 per hour, and send 10 reports per hour and 30 per day. They are counted from the player's own rows in the database, so they hold across every server instance without a separate store. Admins are not limited. Sign-in and sign-up use Better Auth's built-in limits.
 - **Uploads** (block images, profile pictures, up to 2 MB) go through `src/lib/storage.ts`: to the `UPLOADS` R2 bucket on Cloudflare, served at `/uploads/...` by `src/app/uploads/[...key]/route.ts`, and to `public/uploads` under `npm run dev` / `start`.
 
 ### Code map
@@ -171,5 +172,4 @@ Deploys don't run migrations. Before merging a change that adds one, run `npm ru
 
 - The visual design (next step, with the Impeccable skill), including the Lucky Spin wheel animation
 - Email verification on sign-up (needs the email provider above; one option in `src/lib/auth.ts` once it is set up)
-- Rate limits beyond Better Auth's built-in login limits (comments, reports and submissions are unlimited for signed-in players)
 - Production OAuth app keys for Google and Discord
