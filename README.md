@@ -36,6 +36,8 @@ npm run make-admin -- you@example.com
 | `npm run db:migrate` | Apply migrations |
 | `npm run db:studio` | Browse the database |
 | `npm run db:seed` | Seed categories, sample blocks and settings (safe to re-run) |
+| `npm run db:seed -- --demo` | Also add fake `demo_…` players and runs, for local design work only |
+| `npm run sprites` | Copy Minecraft item icons into `public/sprites` (runs before dev and build) |
 | `npm run make-admin -- <email>` | Give an account the admin role |
 | `npm run import:base44 [-- <dir>]` | Import data exported from Base44 (see below) |
 | `npm run typecheck` / `lint` | TypeScript and ESLint |

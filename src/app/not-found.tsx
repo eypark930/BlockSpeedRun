@@ -2,10 +2,10 @@ import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <div className="stack">
-      <h1>Not found</h1>
-      <p>That page, block or run doesn’t exist.</p>
-      <Link href="/">Back to all blocks</Link>
+    <div className="stack" style={{ maxWidth: "32rem" }}>
+      <h1>Nothing here</h1>
+      <p className="muted">That page, item or run doesn’t exist, or it was removed.</p>
+      <Link className="btn btn-primary" style={{ justifySelf: "start" }} href="/">Browse all items</Link>
     </div>
   );
 }

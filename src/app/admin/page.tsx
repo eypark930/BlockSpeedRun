@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Manage runs" };
 
 export default function AdminRunsPage({ searchParams }: PageProps<"/admin">) {
   return (
-    <Suspense fallback={<p>Loading runs…</p>}>
+    <Suspense fallback={<p className="muted">Loading runs…</p>}>
       <RunTable searchParams={searchParams} />
     </Suspense>
   );
@@ -28,25 +28,25 @@ async function RunTable({ searchParams }: Pick<PageProps<"/admin">, "searchParam
     <section className="stack" aria-labelledby="runs-heading">
       <h2 id="runs-heading">Runs</h2>
       <nav aria-label="Run status">
-        <ul className="row">
+        <ul className="segmented">
           {RUN_STATUSES.map((s) => (
             <li key={s}>
-              <Link href={`/admin?status=${s}`} aria-current={(status ?? "flagged") === s ? "true" : undefined}>{s}</Link>
+              <Link style={{ textTransform: "capitalize" }} href={`/admin?status=${s}`} aria-current={(status ?? "flagged") === s ? "true" : undefined}>{s}</Link>
             </li>
           ))}
         </ul>
       </nav>
       {runs.length === 0 ? (
-        <p>No {status ?? "flagged"} runs.</p>
+        <div className="panel"><p className="muted">No {status ?? "flagged"} runs.</p></div>
       ) : (
-        <table>
+        <div className="table-wrap"><table>
           <thead>
             <tr><th>Block</th><th>Player</th><th>Time</th><th>Seed</th><th>Reports</th><th>Date</th><th>Actions</th></tr>
           </thead>
           <tbody>
             {runs.map(({ run, block, player }) => (
               <tr key={run.id}>
-                <td><Link href={`/blocks/${block.id}`}>{block.name}</Link></td>
+                <td><Link className="player" href={`/blocks/${block.id}`}>{block.name}</Link></td>
                 <td>{player ? displayName(player) : run.playerName}</td>
                 <td><Link href={`/runs/${run.id}`} className="time">{formatTime(run.timeMs)}</Link></td>
                 <td>{run.seedType}</td>
@@ -55,7 +55,7 @@ async function RunTable({ searchParams }: Pick<PageProps<"/admin">, "searchParam
                 <td className="row">
                   {RUN_STATUSES.filter((s) => s !== run.status).map((s) => (
                     <form key={s} action={setRunStatus.bind(null, run.id, s)}>
-                      <button>{s === "verified" ? "Verify" : s === "flagged" ? "Flag" : "Reject"}</button>
+                      <button className="btn-sm">{s === "verified" ? "Verify" : s === "flagged" ? "Flag" : "Reject"}</button>
                     </form>
                   ))}
                   <form action={deleteRun.bind(null, run.id)}>
@@ -65,7 +65,7 @@ async function RunTable({ searchParams }: Pick<PageProps<"/admin">, "searchParam
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       )}
     </section>
   );

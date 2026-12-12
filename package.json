@@ -4,9 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "predev": "npm run sprites",
     "build": "next build",
+    "prebuild": "npm run sprites",
     "start": "next start",
     "lint": "eslint",
+    "sprites": "tsx scripts/build-sprites.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
@@ -19,6 +22,7 @@
     "@libsql/client": "^0.18.0",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
+    "lucide-react": "^1.90.0",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -34,6 +38,7 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "minecraft-textures": "^26.3.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5"

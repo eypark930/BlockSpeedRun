@@ -6,9 +6,9 @@ export const metadata: Metadata = { title: "Tips" };
 
 export default function TipsPage() {
   return (
-    <div className="stack">
+    <div className="stack-lg">
       <h1>Tips</h1>
-      <Suspense fallback={<p>Loading…</p>}>
+      <Suspense fallback={<p className="muted">Loading…</p>}>
         <SiteCopy settingKey="tips" />
       </Suspense>
     </div>

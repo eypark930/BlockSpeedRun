@@ -20,6 +20,7 @@ import {
 } from "@/db/schema";
 import { getFollowerIds } from "@/lib/queries";
 import { displayName, getCurrentUser, requireAdmin } from "@/lib/session";
+import { blockArt } from "@/lib/sprites";
 import { saveImage } from "@/lib/storage";
 import { toMs } from "@/lib/time";
 import { isHttpUrl } from "@/lib/video";
@@ -334,9 +335,10 @@ export async function saveSetting(_: FormState, formData: FormData): Promise<For
 
 /** A handful of random blocks for the Lucky Spin wheel. */
 export async function getSpinBlocks(count = 8) {
-  return db
+  const rows = await db
     .select({ id: block.id, name: block.name, imageUrl: block.imageUrl })
     .from(block)
     .orderBy(sql`random()`)
     .limit(Math.min(Math.max(count, 2), 16));
+  return rows.map((b) => ({ id: b.id, name: b.name, art: blockArt(b) }));
 }

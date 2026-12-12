@@ -7,11 +7,9 @@ export function parseSeedType(value: string | string[] | undefined): SeedType {
 
 export function SeedTabs({ basePath, current }: { basePath: string; current: SeedType }) {
   return (
-    <nav aria-label="Seed type">
-      <ul className="row">
-        <li><Link href={basePath} aria-current={current === "random" ? "true" : undefined}>Random Seed</Link></li>
-        <li><Link href={`${basePath}?seed=set`} aria-current={current === "set" ? "true" : undefined}>Set Seed</Link></li>
-      </ul>
+    <nav aria-label="Seed type" className="segmented">
+      <Link href={basePath} aria-current={current === "random" ? "true" : undefined}>Random Seed</Link>
+      <Link href={`${basePath}?seed=set`} aria-current={current === "set" ? "true" : undefined}>Set Seed</Link>
     </nav>
   );
 }

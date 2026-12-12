@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react";
 import Link from "next/link";
 import { saveSetting } from "@/app/actions";
 import { getSetting } from "@/lib/queries";
@@ -11,8 +12,12 @@ export async function SiteCopy({ settingKey }: { settingKey: Key }) {
   const [value, me] = await Promise.all([getSetting(settingKey), getCurrentUser()]);
   return (
     <>
-      {me?.role === "admin" && <Link href={`/${settingKey}/edit`}>Edit</Link>}
-      {value ? <div className="prose">{linkify(value)}</div> : <p className="muted">Nothing here yet.</p>}
+      {me?.role === "admin" && (
+        <Link className="btn btn-ghost" style={{ justifySelf: "start" }} href={`/${settingKey}/edit`}>
+          <Pencil aria-hidden size={15} /> Edit
+        </Link>
+      )}
+      {value ? <div className="prose panel">{linkify(value)}</div> : <p className="muted">Nothing here yet.</p>}
     </>
   );
 }
@@ -26,6 +31,7 @@ export async function SiteCopyEditor({ settingKey }: { settingKey: Key }) {
       <label>
         Content
         <textarea name="value" rows={24} defaultValue={value} />
+        <small className="faint">Plain text. Line breaks are kept and links become clickable.</small>
       </label>
     </ActionForm>
   );

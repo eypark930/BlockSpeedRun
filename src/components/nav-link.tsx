@@ -1,0 +1,39 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const LINKS = [
+  { href: "/", label: "Leaderboards" },
+  { href: "/feed", label: "Feed" },
+  { href: "/players", label: "Players" },
+  { href: "/rules", label: "Rules" },
+  { href: "/tips", label: "Tips" },
+];
+
+function isActive(pathname: string, href: string) {
+  return href === "/" ? pathname === "/" || pathname.startsWith("/blocks") : pathname.startsWith(href);
+}
+
+/** The main header links, with the current page marked. */
+export function NavLinks({ pathname }: { pathname?: string }) {
+  return (
+    <>
+      {LINKS.map((l) => (
+        <Link
+          key={l.href}
+          href={l.href}
+          className="nav-link"
+          aria-current={pathname && isActive(pathname, l.href) ? "page" : undefined}
+        >
+          {l.label}
+        </Link>
+      ))}
+    </>
+  );
+}
+
+/** Reads the URL, so it renders inside <Suspense> with plain <NavLinks /> as the fallback. */
+export function ActiveNavLinks() {
+  return <NavLinks pathname={usePathname()} />;
+}

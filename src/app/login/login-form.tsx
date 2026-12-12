@@ -44,7 +44,7 @@ function LoginFormInner({ socialProviders }: { socialProviders: (keyof typeof LA
   return (
     <div className="stack">
       {socialProviders.map((p) => (
-        <button key={p} type="button" onClick={() => authClient.signIn.social({ provider: p, callbackURL: next })}>
+        <button key={p} type="button" style={{ width: "100%" }} onClick={() => authClient.signIn.social({ provider: p, callbackURL: next })}>
           Continue with {LABELS[p]}
         </button>
       ))}
@@ -56,13 +56,13 @@ function LoginFormInner({ socialProviders }: { socialProviders: (keyof typeof LA
           Password
           <input type="password" name="password" required minLength={8} autoComplete={mode === "signIn" ? "current-password" : "new-password"} />
         </label>
-        {error && <p role="alert" className="error">{error}</p>}
-        <button type="submit" disabled={pending}>
+        {error && <p role="alert" className="notice notice-danger">{error}</p>}
+        <button type="submit" className="btn-primary" disabled={pending}>
           {pending ? "Working…" : mode === "signIn" ? "Log in" : "Create account"}
         </button>
       </form>
 
-      <button type="button" onClick={() => { setMode(mode === "signIn" ? "signUp" : "signIn"); setError(null); }}>
+      <button type="button" className="btn-ghost" onClick={() => { setMode(mode === "signIn" ? "signUp" : "signIn"); setError(null); }}>
         {mode === "signIn" ? "Need an account? Sign up" : "Have an account? Log in"}
       </button>
     </div>

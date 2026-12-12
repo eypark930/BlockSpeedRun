@@ -44,3 +44,7 @@ next-env.d.ts
 # local database and uploaded files
 /data
 /public/uploads
+/public/sprites
+
+# design review screenshots
+/.impeccable/review

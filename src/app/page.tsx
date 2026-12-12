@@ -1,3 +1,4 @@
+import { Search } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BlockImage } from "@/components/block-image";
@@ -6,12 +7,12 @@ import { formatTime } from "@/lib/time";
 
 export default function HomePage({ searchParams }: PageProps<"/">) {
   return (
-    <div className="stack">
-      <section className="stack">
+    <div className="stack-lg">
+      <section className="page-intro">
         <h1>Minecraft Item Speedruns</h1>
         <p>Race to obtain any Minecraft block or item. Submit your times, compete on leaderboards, and become the fastest.</p>
       </section>
-      <Suspense fallback={<p>Loading blocks…</p>}>
+      <Suspense fallback={<p className="muted">Loading items…</p>}>
         <BlockBrowser searchParams={searchParams} />
       </Suspense>
     </div>
@@ -38,44 +39,50 @@ async function BlockBrowser({ searchParams }: Pick<PageProps<"/">, "searchParams
   };
 
   return (
-    <div className="stack">
-      <dl className="row">
-        <div><dt>Blocks</dt><dd>{stats.blocks}</dd></div>
-        <div><dt>Total Runs</dt><dd>{stats.runs}</dd></div>
-      </dl>
-
-      <form role="search" className="row" action="/">
-        <label className="row">
-          <span className="sr-only">Search blocks</span>
-          <input type="search" name="q" defaultValue={q} placeholder="Search blocks..." />
-        </label>
-        {category && <input type="hidden" name="category" value={category} />}
-        <button type="submit">Search</button>
-      </form>
-
-      <nav aria-label="Categories">
-        <ul className="row wrap">
+    <div className="stack-lg">
+      <div className="stack">
+        <form role="search" className="search" action="/">
+          <Search aria-hidden size={18} />
+          <label className="grow">
+            <span className="sr-only">Search items</span>
+            <input type="search" name="q" defaultValue={q} placeholder="Search items, like Diamond or Oak Log" />
+          </label>
+          {category && <input type="hidden" name="category" value={category} />}
+          <button type="submit" className="btn-primary">Search</button>
+        </form>
+        <p className="faint">
+          {stats.blocks.toLocaleString()} items · {stats.runs.toLocaleString()} runs
+        </p>
+        <nav aria-label="Categories" className="tabs">
           {[{ id: "all", name: "" }, ...categories].map((c) => (
-            <li key={c.id}>
-              <Link href={tabHref(c.name)} aria-current={category === c.name ? "true" : undefined}>
-                {c.name || "All"}
-              </Link>
-            </li>
+            <Link key={c.id} className="tab" href={tabHref(c.name)} aria-current={category === c.name ? "true" : undefined}>
+              {c.name || "All"}
+            </Link>
           ))}
-        </ul>
-      </nav>
+        </nav>
+      </div>
 
       {blocks.length === 0 ? (
-        <p>No blocks match{q ? ` “${q}”` : ""}.</p>
+        <div className="panel stack-sm">
+          <h2>No items match{q ? ` “${q}”` : ""}</h2>
+          <p className="muted">Try a shorter search, or pick another category.</p>
+        </div>
       ) : (
-        <ul className="grid">
+        <ul className="item-grid">
           {blocks.map((b) => (
-            <li key={b.id} className="card stack">
-              <BlockImage src={b.imageUrl} name={b.name} />
-              <h2><Link href={`/blocks/${b.id}`}>{b.name}</Link></h2>
-              <span className="time">{b.bestMs != null ? formatTime(b.bestMs) : "No runs yet"}</span>
-              <span className="muted">{b.category}</span>
-              <span className="muted">{b.runCount} {b.runCount === 1 ? "run" : "runs"}</span>
+            <li key={b.id} className="item-tile">
+              <BlockImage src={b.imageUrl} name={b.name} size="md" />
+              <div className="stack-sm">
+                <h2><Link href={`/blocks/${b.id}`}>{b.name}</Link></h2>
+                {b.bestMs != null ? (
+                  <span className="time">{formatTime(b.bestMs)}</span>
+                ) : (
+                  <span className="no-time">No runs yet</span>
+                )}
+                <span className="faint">
+                  {b.category || "Uncategorized"} · {b.runCount} {b.runCount === 1 ? "run" : "runs"}
+                </span>
+              </div>
             </li>
           ))}
         </ul>

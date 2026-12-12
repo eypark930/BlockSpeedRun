@@ -1,3 +1,4 @@
+import { Shield } from "lucide-react";
 import Link from "next/link";
 import { getNotifications } from "@/lib/queries";
 import { displayName, getCurrentUser } from "@/lib/session";
@@ -6,7 +7,7 @@ import { SignOutButton } from "./sign-out-button";
 
 export async function UserNav() {
   const me = await getCurrentUser();
-  if (!me) return <Link href="/login">Login</Link>;
+  if (!me) return <Link href="/login" className="btn btn-primary">Log in</Link>;
 
   const rows = await getNotifications(me.id);
   const items: NotificationItem[] = rows.map(({ notification: n, actor, run, blockName }) => ({
@@ -21,9 +22,13 @@ export async function UserNav() {
 
   return (
     <>
-      {me.role === "admin" && <Link href="/admin">Manage</Link>}
+      {me.role === "admin" && (
+        <Link href="/admin" className="btn btn-ghost">
+          <Shield aria-hidden size={16} /> Manage
+        </Link>
+      )}
       <NotificationBell items={items} />
-      <Link href={`/profile/${me.id}`}>{displayName(me)}</Link>
+      <Link href={`/profile/${me.id}`} className="btn btn-ghost">{displayName(me)}</Link>
       <SignOutButton />
     </>
   );

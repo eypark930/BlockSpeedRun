@@ -29,7 +29,7 @@ export function ActionForm({ action, children, submitLabel, successMessage, rese
   return (
     <form ref={formRef} action={formAction} className={className ?? "stack"}>
       {children}
-      {state?.error && <p role="alert" className="error">{state.error}</p>}
+      {state?.error && <p role="alert" className="notice notice-danger">{state.error}</p>}
       {state?.ok && successMessage && <p role="status" className="success">{successMessage}</p>}
       <SubmitButton label={submitLabel} />
     </form>
@@ -39,7 +39,7 @@ export function ActionForm({ action, children, submitLabel, successMessage, rese
 export function SubmitButton({ label }: { label: string }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" disabled={pending}>
+    <button type="submit" className="btn-primary" disabled={pending} style={{ justifySelf: "start" }}>
       {pending ? "Working…" : label}
     </button>
   );
@@ -51,6 +51,7 @@ export function ConfirmButton({ label, confirm: message }: { label: string; conf
   return (
     <button
       type="submit"
+      className="btn-danger btn-sm"
       disabled={pending}
       onClick={(e) => {
         if (!window.confirm(message)) e.preventDefault();

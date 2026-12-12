@@ -1,3 +1,4 @@
+import { Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -14,10 +15,12 @@ const BOARDS: { value: PlayerBoard; label: string }[] = [
 
 export default function PlayersPage({ searchParams }: PageProps<"/players">) {
   return (
-    <div className="stack">
-      <h1>Player Leaderboard</h1>
-      <p>Top players ranked by world records held</p>
-      <Suspense fallback={<p>Loading players…</p>}>
+    <div className="stack-lg">
+      <section className="page-intro">
+        <h1>Player Leaderboard</h1>
+        <p>Players ranked by how many world records they hold.</p>
+      </section>
+      <Suspense fallback={<p className="muted">Loading players…</p>}>
         <PlayerList searchParams={searchParams} />
       </Suspense>
     </div>
@@ -31,28 +34,24 @@ async function PlayerList({ searchParams }: Pick<PageProps<"/players">, "searchP
 
   return (
     <div className="stack">
-      <nav aria-label="Leaderboard type">
-        <ul className="row">
-          {BOARDS.map((b) => (
-            <li key={b.value}>
-              <Link href={b.value === "combined" ? "/players" : `/players?board=${b.value}`} aria-current={board === b.value ? "true" : undefined}>
-                {b.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
+      <nav aria-label="Leaderboard type" className="segmented" style={{ justifySelf: "start" }}>
+        {BOARDS.map((b) => (
+          <Link key={b.value} href={b.value === "combined" ? "/players" : `/players?board=${b.value}`} aria-current={board === b.value ? "true" : undefined}>
+            {b.label}
+          </Link>
+        ))}
       </nav>
       {players.length === 0 ? (
-        <p>No world records yet.</p>
+        <div className="panel"><p className="muted">No world records yet.</p></div>
       ) : (
-        <ol className="stack">
+        <ol className="rows">
           {players.map((p, i) => {
             const name = displayName({ username: p.username, name: p.user_name }, p.player_name);
             return (
-              <li key={p.user_id ?? `name:${p.player_name}`} className="row card">
-                <span>#{i + 1}</span>
-                {p.user_id ? <Link href={`/profile/${p.user_id}`}>{name}</Link> : <span>{name}</span>}
-                <span>{p.records} world {p.records === 1 ? "record" : "records"}</span>
+              <li key={p.user_id ?? `name:${p.player_name}`} className={`rank-row no-slot${i === 0 ? " is-first" : ""}`}>
+                <span className="rank">{i === 0 ? <Trophy aria-label="1st" size={18} /> : i + 1}</span>
+                {p.user_id ? <Link className="player" href={`/profile/${p.user_id}`}>{name}</Link> : <span className="player">{name}</span>}
+                <span className="muted"><strong className="time">{p.records}</strong> {p.records === 1 ? "record" : "records"}</span>
               </li>
             );
           })}

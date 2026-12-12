@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Manage categories" };
 
 export default function AdminCategoriesPage() {
   return (
-    <Suspense fallback={<p>Loading categories…</p>}>
+    <Suspense fallback={<p className="muted">Loading categories…</p>}>
       <CategoryManager />
     </Suspense>
   );
@@ -20,7 +20,7 @@ async function CategoryManager() {
   const categories = await listCategories();
   return (
     <div className="stack">
-      <section className="stack card" aria-labelledby="new-category-heading">
+      <section className="stack panel" aria-labelledby="new-category-heading">
         <h2 id="new-category-heading">Add category</h2>
         <ActionForm action={saveCategory} submitLabel="Add category" resetOnSuccess className="row wrap">
           <label>Name<input name="name" required /></label>
@@ -29,10 +29,10 @@ async function CategoryManager() {
       </section>
       <section className="stack" aria-labelledby="categories-heading">
         <h2 id="categories-heading">Categories</h2>
-        <p className="muted">Renaming a category moves its blocks along with it. Lower order shows first.</p>
-        <ul className="stack">
+        <p className="faint">Renaming a category moves its blocks along with it. Lower order shows first.</p>
+        <ul className="rows">
           {categories.map((c) => (
-            <li key={c.id} className="row wrap card">
+            <li key={c.id} className="row wrap panel" style={{ alignItems: "end" }}>
               <ActionForm action={saveCategory} submitLabel="Save" className="row wrap">
                 <input type="hidden" name="id" value={c.id} />
                 <label>Name<input name="name" required defaultValue={c.name} /></label>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Bell } from "lucide-react";
 import Link from "next/link";
 import { useTransition } from "react";
 import { markNotificationsRead } from "@/app/actions";
@@ -16,7 +17,7 @@ export type NotificationItem = {
 
 export function NotificationBell({ items }: { items: NotificationItem[] }) {
   const unread = items.filter((n) => !n.read).length;
-  const [pending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
 
   return (
     <details
@@ -27,21 +28,22 @@ export function NotificationBell({ items }: { items: NotificationItem[] }) {
         }
       }}
     >
-      <summary aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}>
-        Notifications{unread > 0 && ` (${unread})`}
+      <summary className="btn btn-ghost icon-btn" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}>
+        <Bell aria-hidden size={18} />
+        {unread > 0 && <span className="badge badge-count">{unread}</span>}
       </summary>
       <div className="menu-panel">
         {items.length === 0 ? (
-          <p>No notifications yet.</p>
+          <p className="empty">No notifications yet. Follow players to hear about their new runs.</p>
         ) : (
-          <ul className="stack">
+          <ul>
             {items.map((n) => (
-              <li key={n.id} className={n.read || pending ? undefined : "unread"}>
+              <li key={n.id} className={n.read ? undefined : "unread"}>
                 <Link href={n.href}>
                   <strong>{n.actorName}</strong> {n.text}
+                  <br />
+                  <small className="faint">{new Date(n.createdAt).toLocaleString()}</small>
                 </Link>
-                <br />
-                <small>{new Date(n.createdAt).toLocaleString()}</small>
               </li>
             ))}
           </ul>
