@@ -538,9 +538,9 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
   grid-auto-columns: minmax(0, 1fr);
   gap: 0.85rem;
 }
-.podium > li, .daily li { --metal: var(--gold); }
-.podium > li:nth-child(2), .daily li:nth-child(2) { --metal: #cad7e6; }
-.podium > li:nth-child(3), .daily li:nth-child(3) { --metal: #efa570; }
+.podium > li { --metal: var(--gold); }
+.podium > li:nth-child(2) { --metal: #cad7e6; }
+.podium > li:nth-child(3) { --metal: #efa570; }
 .podium-step {
   align-content: center;
   padding: 1rem;
@@ -569,8 +569,6 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
 .podium-step abbr { text-decoration: none; }
 .daily {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: center;
   gap: 1.5rem;
   padding: clamp(1rem, 3vw, 2rem);
   background: var(--surface);
@@ -580,10 +578,6 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
 .daily h2 { color: var(--grass-strong); }
 .daily .slot { --size: clamp(48px, 6vw, 80px); border-radius: 0; }
 .daily .muted { font-size: 0.85rem; }
-.daily li { padding-block: 0.5rem; border-bottom: 1px solid var(--border); }
-.daily li:last-child { border: 0; padding-bottom: 0; }
-.daily strong { color: var(--metal); }
-.daily .time { font-size: 1.1rem; }
 @media (min-width: 56rem) {
   .podium:has(li:nth-child(3)) li:nth-child(2) { order: -1; margin-top: 1rem; }
   .podium li:nth-child(3) { margin-top: 2rem; }
@@ -592,7 +586,6 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
 }
 @media (max-width: 55.999rem) {
   .podium { grid-auto-flow: row; }
-  .daily { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---------- Ranked rows (leaderboards, feed, players) ---------- */
