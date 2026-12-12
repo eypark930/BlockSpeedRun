@@ -77,7 +77,7 @@ export default function RulesPage() {
         <section id="timing" aria-labelledby="timing-h">
           <h2 id="timing-h">3. Timing</h2>
           <ul>
-            <li><strong>Start:</strong> the first frame you can move in the new world, once it has finished loading.</li>
+            <li><strong>Start:</strong> your first input in the new world: the first frame you move, look around, or press a key or mouse button in the game. Time before that doesn&rsquo;t count, so you can wait for the world to finish loading. Typing in chat, F3 and the pause menu don&rsquo;t start the clock.</li>
             <li><strong>End:</strong> the first frame the item is in your inventory or hotbar. Crafted items count when you take them out of the result slot. An item in a chest or furnace doesn&rsquo;t count until you pick it up.</li>
             <li>Use in-game time (IGT) from the SpeedRunIGT mod or the <Link className="link" href="/mod">BlockSpeedRun Timer</Link> if you have one. Otherwise use real time (RTA) read from your video. Say which one you used in the notes.</li>
             <li>With RTA the clock keeps running while the game is paused. With IGT, pauses aren&rsquo;t counted, but don&rsquo;t pause to plan or look around. Runs that abuse pausing get retimed with RTA.</li>
