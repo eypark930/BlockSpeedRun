@@ -100,6 +100,16 @@ drizzle/          SQL migrations
 
 Pages read the session or the URL, so every page renders on request, with its data inside a `<Suspense>` boundary so the page streams. Mutations call `revalidatePath("/", "layout")`.
 
+## Public API (for the Minecraft mod)
+
+Read-only JSON, no sign-in, cached for a short time. Items are matched to their in-game id (`minecraft:clay_ball`) through `scripts/catalog.json` (`src/lib/mod-api.ts`).
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /api/v1/items` | Every item with its `itemId`, category and world record (time, player, run count) per seed type |
+| `GET /api/v1/leaderboard?item=minecraft:clay_ball&seed=random&limit=50` | One item's ranked board (`worldRecord`, `runs`, `total`) and its 10 newest runs (`recent`). `?block=<site item id>` works too |
+| `GET /api/v1/recent?limit=20&seed=random` | The newest verified runs across every item |
+
 ## Moving data over from Base44
 
 1. In the Base44 dashboard, export each entity: `Category`, `Block`, `User`, `SpeedRun`, `Follow`, `Comment`, `Report`, `Settings`.
