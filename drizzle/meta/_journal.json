@@ -15,6 +15,13 @@
       "when": 1797047934083,
       "tag": "0001_accounts_and_moderation",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797059789214,
+      "tag": "0002_rate_limit_indexes",
+      "breakpoints": true
     }
   ]
 }
