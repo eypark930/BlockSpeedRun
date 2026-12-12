@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { admin } from "better-auth/plugins";
 import { sql } from "drizzle-orm";
@@ -76,6 +76,24 @@ export const auth = betterAuth({
       bio: { type: "string", required: false, input: false },
     },
     deleteUser: { enabled: true },
+  },
+  hooks: {
+    // Logging in by username: the form sends whatever was typed as "email", and anything without
+    // an "@" is looked up as a username here, before the email sign-in runs. That keeps the same
+    // rate limits and never sends a player's email to the browser. An unknown username becomes an
+    // address no account can have, so the error is the usual "Invalid email or password" and
+    // doesn't reveal which usernames exist.
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-in/email") return;
+      const login = typeof ctx.body?.email === "string" ? ctx.body.email.trim() : "";
+      if (!login || login.includes("@")) return;
+      const [found] = await db
+        .select({ email: schema.user.email })
+        .from(schema.user)
+        .where(sql`lower(${schema.user.username}) = ${login.toLowerCase()}`)
+        .limit(1);
+      return { context: { body: { ...ctx.body, email: found?.email ?? "unknown-username@invalid.invalid" } } };
+    }),
   },
   databaseHooks: {
     user: {

@@ -8,6 +8,7 @@ import { RunForm } from "@/components/run-form";
 import { BlockImage } from "@/components/block-image";
 import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
 import { getBlock, getBlockLeaderboard, getBlockWorldRecords } from "@/lib/queries";
+import { playerHref } from "@/lib/player-link";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { formatDate, formatTime } from "@/lib/time";
 
@@ -68,7 +69,7 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
                     {displayName({ username: wr.username, name: wr.user_name }, wr.player_name)}
                   </Link>
                 ) : (
-                  <span className="player">{wr.player_name}</span>
+                  <Link className="player" href={playerHref(null, wr.player_name)}>{wr.player_name}</Link>
                 )}
               </span>
             </div>
@@ -113,7 +114,7 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
                   {player ? (
                     <Link className="player" href={`/profile/${player.id}`}>{displayName(player)}</Link>
                   ) : (
-                    <span className="player">{run.playerName}</span>
+                    <Link className="player" href={playerHref(null, run.playerName)}>{run.playerName}</Link>
                   )}
                   <span className="faint">
                     {formatDate(run.createdAt)}

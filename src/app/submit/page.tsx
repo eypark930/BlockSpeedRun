@@ -52,7 +52,7 @@ async function SubmitFlow({ searchParams }: Pick<PageProps<"/submit">, "searchPa
             </div>
           </div>
           <p className="muted">
-            Not sure about something? Read the <Link className="link" href="/rules">rules</Link> and <Link className="link" href="/tips">tips</Link>.
+            Not sure about something? Read the <Link className="link" href="/rules">rules</Link>.
           </p>
           <RunForm action={submitRun} blockId={item.id} seedType={seedType} submitLabel="Submit run" />
         </div>

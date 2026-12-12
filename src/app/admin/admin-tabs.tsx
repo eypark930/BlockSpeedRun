@@ -9,7 +9,6 @@ const TABS = [
   { href: "/admin/blocks", label: "Items" },
   { href: "/admin/categories", label: "Categories" },
   { href: "/rules/edit", label: "Rules" },
-  { href: "/tips/edit", label: "Tips" },
 ];
 
 /** Reads the URL, so it renders inside <Suspense> with plain <AdminTabList /> as the fallback. */

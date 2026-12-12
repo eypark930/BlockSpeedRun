@@ -80,7 +80,7 @@ async function UserManager({ searchParams }: Pick<PageProps<"/admin/users">, "se
                 <h3>Role</h3>
                 <input type="hidden" name="userId" value={selected.id} />
                 <input type="hidden" name="role" value={selected.role === "admin" ? "user" : "admin"} />
-                <p className="faint">Admins can review runs, ban players and edit items, rules and tips.</p>
+                <p className="faint">Admins can review runs, ban players and edit items and rules.</p>
               </ActionForm>
 
               {selected.banned ? (

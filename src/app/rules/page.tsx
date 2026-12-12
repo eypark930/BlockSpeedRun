@@ -1,15 +1,159 @@
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { SiteCopy } from "@/components/site-copy";
 
 export const metadata: Metadata = { title: "Rules" };
 
+const discordUrl = process.env.NEXT_PUBLIC_DISCORD_INVITE_URL;
+
+/*
+ * The rules, loosely following the Minecraft: Java Edition rules on speedrun.com, adapted to
+ * single-item runs. Admins can add notes below them from Manage → Rules.
+ */
+
+const SECTIONS = [
+  { id: "basics", title: "The basics" },
+  { id: "seeds", title: "Random Seed and Set Seed" },
+  { id: "timing", title: "Timing" },
+  { id: "video", title: "Video" },
+  { id: "game", title: "Game, settings and mods" },
+  { id: "banned", title: "Not allowed" },
+  { id: "submit", title: "How to submit a run" },
+  { id: "reports", title: "Reports and reviews" },
+];
+
 export default function RulesPage() {
   return (
-    <div className="stack-lg">
-      <h1>Rules</h1>
-      <Suspense fallback={<p className="muted">Loading…</p>}>
-        <SiteCopy settingKey="rules" />
+    <div className="stack-lg rules-page">
+      <section className="page-intro">
+        <h1>Rules</h1>
+        <p>
+          Get one item into your inventory as fast as you can, starting from a brand-new world. These rules keep every
+          run fair and easy to check. They&rsquo;re based on the Minecraft speedrunning rules used on speedrun.com.
+        </p>
+      </section>
+
+      <nav aria-label="On this page" className="rules-toc panel">
+        <h2 className="faint">On this page</h2>
+        <ol>
+          {SECTIONS.map((s) => (
+            <li key={s.id}><a href={`#${s.id}`}>{s.title}</a></li>
+          ))}
+        </ol>
+      </nav>
+
+      <div className="rules-doc">
+        <section id="basics" aria-labelledby="basics-h">
+          <h2 id="basics-h">1. The basics</h2>
+          <ul>
+            <li>Every item has two leaderboards: <strong>Random Seed</strong> and <strong>Set Seed</strong>.</li>
+            <li>A run starts in a new world and ends the moment the item is in your inventory.</li>
+            <li>Every run needs a video. No video, no run.</li>
+            <li>The fastest run on each board is the world record. You can submit as many runs as you like.</li>
+            <li>When something isn&rsquo;t covered here, play it fair and ask {discordUrl ? <a className="link" href={discordUrl} target="_blank" rel="noreferrer">in the Discord</a> : "in the Discord"} before you submit.</li>
+          </ul>
+        </section>
+
+        <section id="seeds" aria-labelledby="seeds-h">
+          <h2 id="seeds-h">2. Random Seed and Set Seed</h2>
+          <h3>Random Seed</h3>
+          <ul>
+            <li>Leave the seed box empty when you create the world, so the game picks a random seed.</li>
+            <li>Your video must show you creating the world from the <em>Create New World</em> screen.</li>
+            <li>You can&rsquo;t know anything about the world beforehand. Seed maps, seed finders and tools that read the world are banned.</li>
+            <li>Show the world&rsquo;s seed when the run is done, for example with the <code>/seed</code> command.</li>
+          </ul>
+          <h3>Set Seed</h3>
+          <ul>
+            <li>Pick any seed you like and type it in the <em>Seed</em> box when you submit.</li>
+            <li>You can study the seed and plan your route before the run.</li>
+            <li>Each attempt starts from a fresh world made with <em>Create New World</em>. Reusing a world, or using the <em>Re-Create</em> button (1.16 and later), is not allowed.</li>
+            <li>No maps or tools showing the world may be open while you play.</li>
+          </ul>
+        </section>
+
+        <section id="timing" aria-labelledby="timing-h">
+          <h2 id="timing-h">3. Timing</h2>
+          <ul>
+            <li><strong>Start:</strong> the first frame you can move in the new world, once it has finished loading.</li>
+            <li><strong>End:</strong> the first frame the item is in your inventory or hotbar. Crafted items count when you take them out of the result slot. An item in a chest or furnace doesn&rsquo;t count until you pick it up.</li>
+            <li>Use in-game time (IGT) from the SpeedRunIGT mod if you have it. Otherwise use real time (RTA) read from your video. Say which one you used in the notes.</li>
+            <li>With RTA the clock keeps running while the game is paused. With IGT, pauses aren&rsquo;t counted, but don&rsquo;t pause to plan or look around. Runs that abuse pausing get retimed with RTA.</li>
+            <li>Enter the time down to the millisecond if you can. Moderators may retime a run from the video.</li>
+          </ul>
+        </section>
+
+        <section id="video" aria-labelledby="video-h">
+          <h2 id="video-h">4. Video</h2>
+          <ul>
+            <li>Record the whole run in one piece, with no cuts, from creating the world until a few seconds after you get the item.</li>
+            <li>Show the game version, either on the title screen or in the F3 debug screen.</li>
+            <li>Your inventory and the F3 screen need to be readable. Gameplay audio is strongly encouraged.</li>
+            <li>Upload somewhere that stays up. YouTube, including unlisted videos, works well. Twitch broadcasts get deleted after a while, so make a highlight or export to YouTube.</li>
+            <li>Don&rsquo;t delete or make the video private after you submit. Runs whose videos go missing can be removed.</li>
+          </ul>
+        </section>
+
+        <section id="game" aria-labelledby="game-h">
+          <h2 id="game-h">5. Game, settings and mods</h2>
+          <ul>
+            <li>Minecraft: Java Edition, any version. Enter the exact version when you submit.</li>
+            <li>Survival mode on Easy, Normal or Hard. Peaceful isn&rsquo;t allowed, and you can&rsquo;t change difficulty during the run.</li>
+            <li>Default world type, singleplayer, cheats off, no bonus chest.</li>
+            <li>Any video settings (FOV, render distance, GUI scale and so on). Brightness up to the in-game maximum only.</li>
+            <li>Resource packs are fine if they don&rsquo;t show anything the default textures don&rsquo;t. No x-ray, see-through blocks or ore highlighting.</li>
+            <li>
+              Mods: play unmodded, or only with mods that don&rsquo;t change gameplay. Performance mods like Sodium and
+              Lithium, SpeedRunIGT for timing and Atum for resetting are fine. Ask before using anything else, and list
+              your mods in the notes.
+            </li>
+          </ul>
+        </section>
+
+        <section id="banned" aria-labelledby="banned-h">
+          <h2 id="banned-h">6. Not allowed</h2>
+          <ul>
+            <li>Cheats, commands (other than <code>/seed</code> after the run), or <em>Open to LAN</em> to turn cheats on.</li>
+            <li>Hacked clients or edited game files.</li>
+            <li>Macros or scripts that play for you. One key press must do one thing in game. Reset macros are fine.</li>
+            <li>Item duplication, or any glitch that gives you items.</li>
+            <li>Tools that reveal the world during the run, such as seed maps, seed crackers, x-ray and ore finders.</li>
+            <li>Edited or spliced videos, wrong times, or submitting someone else&rsquo;s run as your own.</li>
+          </ul>
+        </section>
+
+        <section id="submit" aria-labelledby="submit-h">
+          <h2 id="submit-h">7. How to submit a run</h2>
+          <ol className="rules-steps">
+            <li><strong>Log in.</strong> <Link className="link" href="/login">Log in or create an account</Link>. Your username is what shows on the leaderboards.</li>
+            <li><strong>Upload your video.</strong> Put the full run on YouTube (unlisted is fine) or another site that keeps it up, and copy the link.</li>
+            <li><strong>Pick the item.</strong> Choose <em>Submit run</em> at the top of any page, search for the item you got and select it. You can also submit from the form on the item&rsquo;s own page.</li>
+            <li><strong>Enter the time.</strong> Fill in hours, minutes, seconds and milliseconds from your timer.</li>
+            <li><strong>Add the details.</strong> Paste the video link and enter your Minecraft version. Choose Random Seed or Set Seed, and type the seed for Set Seed runs.</li>
+            <li><strong>Write notes.</strong> Say whether you used IGT or RTA and list any mods. Add anything a reviewer should know.</li>
+            <li><strong>Submit.</strong> Your run goes on the leaderboard straight away. If it&rsquo;s the fastest, you hold the world record. Spotted a mistake? Open the run and choose <em>Edit run</em>.</li>
+          </ol>
+          <Link className="btn btn-primary" href="/submit" style={{ justifySelf: "start" }}>
+            <Plus aria-hidden size={16} /> Submit a run
+          </Link>
+        </section>
+
+        <section id="reports" aria-labelledby="reports-h">
+          <h2 id="reports-h">8. Reports and reviews</h2>
+          <ul>
+            <li>Runs go live as soon as they&rsquo;re submitted. The community keeps the boards honest.</li>
+            <li>If a run looks like it breaks these rules, open it and use <em>Report this run</em> to tell us why.</li>
+            <li>A reported run is hidden from the leaderboards until an admin reviews it. Then it is either restored or rejected.</li>
+            <li>If your run is rejected, the reason shows on your profile. Fix the problem and submit again, or ask in the Discord if you think it was a mistake.</li>
+            <li>Breaking the rules on purpose can get your runs removed and your account banned.</li>
+          </ul>
+        </section>
+      </div>
+
+      <Suspense fallback={null}>
+        <SiteCopy settingKey="rules" heading="Additional rules and notes" />
       </Suspense>
     </div>
   );

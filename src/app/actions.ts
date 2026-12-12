@@ -558,7 +558,7 @@ export async function deleteCategory(id: string) {
 // ---------- Admin: site copy ----------
 
 const settingSchema = z.object({
-  key: z.enum(["rules", "tips"]),
+  key: z.enum(["rules"]),
   value: z.string().max(50_000),
 });
 
