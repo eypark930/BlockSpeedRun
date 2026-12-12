@@ -12,7 +12,7 @@ export function SiteHeader() {
     <header className="site-header">
       <nav aria-label="Main">
         <Link href="/" className="brand">
-          <img src="/sprites/grass_block.png" alt="" width={26} height={26} />
+          <img src="/sprites/clock.png" alt="" width={26} height={26} />
           BlockSpeedRun
         </Link>
         <details className="menu beta-note">
