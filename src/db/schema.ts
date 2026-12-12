@@ -1,0 +1,157 @@
+import { relations, sql } from "drizzle-orm";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { user } from "./auth-schema";
+
+export * from "./auth-schema";
+
+// Text ids so records imported from Base44 keep their original ids (and old links keep working).
+const id = () => text("id").primaryKey().$defaultFn(() => crypto.randomUUID());
+const createdAt = () =>
+  integer("created_at", { mode: "timestamp_ms" })
+    .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+    .notNull();
+
+export const SEED_TYPES = ["random", "set"] as const;
+export type SeedType = (typeof SEED_TYPES)[number];
+
+export const RUN_STATUSES = ["verified", "flagged", "rejected"] as const;
+export type RunStatus = (typeof RUN_STATUSES)[number];
+
+export const category = sqliteTable("category", {
+  id: id(),
+  name: text("name").notNull().unique(),
+  order: integer("order").notNull().default(0),
+  createdAt: createdAt(),
+});
+
+// A block or item people race to obtain. `category` stores the category name, as Base44 did.
+export const block = sqliteTable(
+  "block",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    category: text("category").notNull().default(""),
+    imageUrl: text("image_url"),
+    description: text("description"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("block_category_idx").on(t.category), index("block_name_idx").on(t.name)],
+);
+
+export const run = sqliteTable(
+  "run",
+  {
+    id: id(),
+    blockId: text("block_id")
+      .notNull()
+      .references(() => block.id, { onDelete: "cascade" }),
+    // Null for imported runs whose player never had an account here.
+    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
+    playerName: text("player_name").notNull(),
+    timeMs: integer("time_ms").notNull(),
+    videoUrl: text("video_url").notNull(),
+    minecraftVersion: text("minecraft_version"),
+    seed: text("seed"),
+    seedType: text("seed_type", { enum: SEED_TYPES }).notNull().default("random"),
+    notes: text("notes"),
+    // Runs publish as verified straight away; reports flag them for admin review.
+    status: text("status", { enum: RUN_STATUSES }).notNull().default("verified"),
+    reportCount: integer("report_count").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("run_block_idx").on(t.blockId, t.status, t.seedType, t.timeMs),
+    index("run_user_idx").on(t.userId),
+    index("run_created_idx").on(t.createdAt),
+  ],
+);
+
+export const follow = sqliteTable(
+  "follow",
+  {
+    id: id(),
+    followerId: text("follower_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    followingId: text("following_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("follow_pair_idx").on(t.followerId, t.followingId),
+    index("follow_following_idx").on(t.followingId),
+  ],
+);
+
+export const NOTIFICATION_TYPES = ["new_run", "new_follower"] as const;
+
+export const notification = sqliteTable(
+  "notification",
+  {
+    id: id(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    type: text("type", { enum: NOTIFICATION_TYPES }).notNull(),
+    actorId: text("actor_id").references(() => user.id, { onDelete: "cascade" }),
+    runId: text("run_id").references(() => run.id, { onDelete: "cascade" }),
+    read: integer("read", { mode: "boolean" }).notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index("notification_user_idx").on(t.userId, t.createdAt)],
+);
+
+export const comment = sqliteTable(
+  "comment",
+  {
+    id: id(),
+    runId: text("run_id")
+      .notNull()
+      .references(() => run.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("comment_run_idx").on(t.runId)],
+);
+
+export const report = sqliteTable(
+  "report",
+  {
+    id: id(),
+    runId: text("run_id")
+      .notNull()
+      .references(() => run.id, { onDelete: "cascade" }),
+    reporterId: text("reporter_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    reason: text("reason").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("report_once_idx").on(t.runId, t.reporterId)],
+);
+
+// Admin-editable site copy, e.g. key "rules" and "tips" (Markdown).
+export const setting = sqliteTable("setting", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull().default(""),
+  updatedAt: createdAt(),
+});
+
+export const blockRelations = relations(block, ({ many }) => ({ runs: many(run) }));
+export const runRelations = relations(run, ({ one, many }) => ({
+  block: one(block, { fields: [run.blockId], references: [block.id] }),
+  user: one(user, { fields: [run.userId], references: [user.id] }),
+  comments: many(comment),
+}));
+export const commentRelations = relations(comment, ({ one }) => ({
+  run: one(run, { fields: [comment.runId], references: [run.id] }),
+  user: one(user, { fields: [comment.userId], references: [user.id] }),
+}));
+export const notificationRelations = relations(notification, ({ one }) => ({
+  actor: one(user, { fields: [notification.actorId], references: [user.id] }),
+  run: one(run, { fields: [notification.runId], references: [run.id] }),
+}));
