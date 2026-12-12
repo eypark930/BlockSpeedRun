@@ -164,7 +164,7 @@ The connection lives in the Worker's **Settings → Builds**:
 - Git repository: `eypark930/BlockSpeedRun`, production branch `main`
 - Build command: `npx opennextjs-cloudflare build`
 - Deploy command: `npx opennextjs-cloudflare deploy`
-- Build variables: none yet. Add `NEXT_PUBLIC_DISCORD_INVITE_URL` there to show the Discord link: it's written into the page at build time, so it can't be a Worker secret.
+- Build variable `NEXT_PUBLIC_DISCORD_INVITE_URL`: the Discord invite shown in the header and the BETA note. It's written into the page at build time, so it can't be a Worker secret, and changing it only takes effect after a new build (push to `main`, or **Retry build** on the latest one under **Deployments**).
 
 Don't run `npm run deploy` as well: the next push to `main` replaces whatever it deployed anyway. It's only for when Workers Builds is down, and then only after every secret above is set. Building on your own computer is worse for two reasons. OpenNext warns that it isn't fully supported on Windows. And the build copies the values in your local `.env` into the Worker as defaults for any variable that isn't set as a secret, which would upload your development secrets.
 
