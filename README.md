@@ -41,6 +41,7 @@ npm run make-admin -- you@example.com
 | `npm run sprites` | Copy Minecraft item icons into `public/sprites` (runs before dev and build) |
 | `npm run make-admin -- <email>` | Give an account the admin role |
 | `npm run import:base44 [-- <dir>]` | Import data exported from Base44 (see below) |
+| `npm run import:runs -- <file.csv>` | Import runs from a CSV of the old site's run list, matched to items by name (safe to re-run) |
 | `npm run typecheck` / `lint` | TypeScript and ESLint |
 
 ## Pages

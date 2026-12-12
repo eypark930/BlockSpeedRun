@@ -9,7 +9,7 @@ import { BlockImage } from "@/components/block-image";
 import { getComments, getRun, getRunRank } from "@/lib/queries";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { formatDate, formatTime } from "@/lib/time";
-import { videoEmbedUrl } from "@/lib/video";
+import { isHttpUrl, videoEmbedUrl } from "@/lib/video";
 
 export async function generateMetadata({ params }: PageProps<"/runs/[id]">): Promise<Metadata> {
   const row = await getRun((await params).id);
@@ -74,9 +74,14 @@ async function RunDetails({ params }: PageProps<"/runs/[id]">) {
           {embed ? (
             <iframe className="video" src={embed} title={`${block.name} run video`} allow="encrypted-media; picture-in-picture" allowFullScreen />
           ) : null}
-          <a className="link row" href={run.videoUrl} target="_blank" rel="noreferrer">
-            <ExternalLink aria-hidden size={15} /> Watch the video{embed ? " on YouTube" : ""}
-          </a>
+          {isHttpUrl(run.videoUrl) ? (
+            <a className="link row" href={run.videoUrl} target="_blank" rel="noreferrer">
+              <ExternalLink aria-hidden size={15} /> Watch the video{embed ? " on YouTube" : ""}
+            </a>
+          ) : (
+            // Some runs imported from the old site were submitted without a video link.
+            <p className="muted">No video link was submitted with this run.</p>
+          )}
         </section>
 
         <aside className="panel stack">

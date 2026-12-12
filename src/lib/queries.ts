@@ -36,7 +36,35 @@ export function listCategories() {
 }
 
 /** Blocks for the home grid with their verified run count and fastest time, busiest first. */
-export async function listBlocks({ q, category: cat }: { q?: string; category?: string }) {
+type BlockFilter = { q?: string; category?: string };
+
+export async function listBlocks(filter: BlockFilter) {
+  return blockListQuery(blockWhere(filter));
+}
+
+/**
+ * One page of the item list, most-run first. A page past the end is clamped to the last page, so
+ * an old link still lands somewhere useful.
+ */
+export async function listBlocksPage(filter: BlockFilter & { page: number; pageSize: number }) {
+  const where = blockWhere(filter);
+  const [{ total }] = await db.select({ total: count() }).from(block).where(where);
+  const pages = Math.max(1, Math.ceil(total / filter.pageSize));
+  const page = Math.min(Math.max(1, Math.floor(filter.page) || 1), pages);
+  const items = await blockListQuery(where)
+    .limit(filter.pageSize)
+    .offset((page - 1) * filter.pageSize);
+  return { items, total, page, pages };
+}
+
+function blockWhere({ q, category: cat }: BlockFilter) {
+  const filters = [];
+  if (q) filters.push(like(block.name, `%${q}%`));
+  if (cat) filters.push(eq(block.category, cat));
+  return filters.length ? and(...filters) : undefined;
+}
+
+function blockListQuery(where: ReturnType<typeof blockWhere>) {
   const stats = db
     .select({
       blockId: run.blockId,
@@ -47,10 +75,6 @@ export async function listBlocks({ q, category: cat }: { q?: string; category?: 
     .where(eq(run.status, "verified"))
     .groupBy(run.blockId)
     .as("stats");
-
-  const filters = [];
-  if (q) filters.push(like(block.name, `%${q}%`));
-  if (cat) filters.push(eq(block.category, cat));
 
   return db
     .select({
@@ -63,8 +87,9 @@ export async function listBlocks({ q, category: cat }: { q?: string; category?: 
     })
     .from(block)
     .leftJoin(stats, eq(stats.blockId, block.id))
-    .where(filters.length ? and(...filters) : undefined)
-    .orderBy(desc(sql`coalesce(${stats.runCount}, 0)`), asc(block.name));
+    .where(where)
+    .orderBy(desc(sql`coalesce(${stats.runCount}, 0)`), asc(block.name))
+    .$dynamic();
 }
 
 export async function getBlock(id: string) {

@@ -10,6 +10,14 @@ export function formatTime(ms: number): string {
   return `${s}.${millis}`;
 }
 
+/** Splits a formatted time into whole-seconds/minutes part and ".mmm" suffix for speedrun split styling. */
+export function splitTime(ms: number): { main: string; frac: string } {
+  const formatted = formatTime(ms);
+  const dot = formatted.lastIndexOf(".");
+  if (dot === -1) return { main: formatted, frac: "" };
+  return { main: formatted.slice(0, dot), frac: formatted.slice(dot) };
+}
+
 export function toMs(parts: { hours?: number; minutes?: number; seconds?: number; milliseconds?: number }) {
   const { hours = 0, minutes = 0, seconds = 0, milliseconds = 0 } = parts;
   return ((hours * 60 + minutes) * 60 + seconds) * 1000 + milliseconds;

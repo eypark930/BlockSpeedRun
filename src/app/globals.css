@@ -397,29 +397,124 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
 
 .item-grid {
   display: grid;
-  gap: 0.75rem;
-  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
 }
 .item-tile {
   position: relative;
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.35rem 0.85rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem;
   align-items: center;
-  padding: 0.85rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  transition: border-color 150ms var(--ease-out), background 150ms var(--ease-out), translate 150ms var(--ease-out);
+  padding: 0.7rem 0.8rem;
+  background: #1a1f27;
+  border: 2px solid #0b0d12;
+  border-radius: 0;
+  box-shadow:
+    inset 2px 2px 0 #2d3544,
+    inset -2px -2px 0 #12151c,
+    0 3px 0 #0a0c10;
+  transition:
+    background 130ms var(--ease-out),
+    box-shadow 130ms var(--ease-out),
+    translate 130ms var(--ease-out);
 }
-.item-tile:hover { border-color: var(--border-strong); background: var(--surface-2); translate: 0 -2px; }
-.item-tile:has(a:focus-visible) { outline: 2px solid var(--grass-strong); outline-offset: 2px; }
+.item-tile:hover {
+  background: #202631;
+  translate: 0 -2px;
+}
+.item-tile.has-wr:hover {
+  box-shadow:
+    inset 2px 2px 0 var(--gold),
+    inset -2px -2px 0 #664e18,
+    0 5px 0 #0a0c10;
+}
+.item-tile.is-open:hover {
+  box-shadow:
+    inset 2px 2px 0 var(--grass),
+    inset -2px -2px 0 #2b4a24,
+    0 5px 0 #0a0c10;
+}
+.item-tile:has(a:focus-visible) {
+  outline: 2px solid var(--grass-strong);
+  outline-offset: 2px;
+}
 .item-tile a:focus-visible { outline: none; }
-.item-tile h2 { font-size: 0.98rem; font-weight: 700; }
-.item-tile h2 a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+
+.item-tile .slot {
+  border-radius: 0;
+  background: #12151c;
+  box-shadow: inset 2px 2px 0 #090b0f, inset -2px -2px 0 #2a3140;
+  transition: background 130ms var(--ease-out);
+}
+.item-tile:hover .slot { background: #222938; }
+.item-tile .slot img {
+  transition: transform 140ms var(--ease-out), filter 140ms var(--ease-out);
+}
+.item-tile:hover .slot img {
+  transform: translateY(-1px) scale(1.06);
+  filter: drop-shadow(0 3px 0 rgb(0 0 0 / 0.48));
+}
+
+.item-body {
+  display: grid;
+  gap: 0.18rem;
+  min-width: 0;
+}
+.item-tile h2 {
+  font-size: 0.94rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.item-tile h2 a::after { content: ""; position: absolute; inset: 0; }
 .item-tile h2 a:hover { color: inherit; }
-.item-tile .time { font-size: 1.2rem; }
-.item-tile .no-time { color: var(--text-faint); font-weight: 600; font-size: 0.9rem; }
+
+.item-time-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.item-tile .time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.16rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #f8fafc;
+}
+.item-tile .time-ms {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #8c96a8;
+}
+.item-tile .wr-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  padding: 0.16rem 0.3rem;
+  background: rgb(240 192 80 / 0.14);
+  border: 1px solid rgb(240 192 80 / 0.32);
+  color: var(--gold);
+}
+.item-tile .open-wr {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.84rem;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: 0.03em;
+  color: var(--grass-strong);
+}
+.item-meta {
+  color: var(--text-faint);
+  font-size: 0.78rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 /* ---------- Ranked rows (leaderboards, feed, players) ---------- */
 
@@ -555,6 +650,47 @@ tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover { background: var(--surface); }
 td .time { font-size: 1rem; }
 
+/* ---------- Pager ---------- */
+
+/* Page links jump to #items; keep the list's top clear of the sticky header, which wraps to two
+   or three rows on narrower screens. */
+#items { scroll-margin-top: 5rem; }
+@media (max-width: 960px) { #items { scroll-margin-top: 10rem; } }
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding-top: 0.5rem;
+}
+.pager-summary { color: var(--text-muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.pager-links { display: flex; align-items: center; gap: 0.3rem; list-style: none; padding: 0; margin: 0; }
+.pager-page,
+.pager-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 2.4rem;
+  height: 2.4rem;
+  padding: 0 0.7rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+.pager-page { padding: 0 0.5rem; }
+a.pager-page:hover,
+a.pager-step:hover { color: var(--text); border-color: var(--border-strong); background: var(--surface); }
+.pager-page[aria-current="page"] { background: var(--text); border-color: var(--text); color: var(--bg); }
+.pager-step[aria-disabled="true"] { opacity: 0.4; }
+.pager-gap { min-width: 1.5rem; text-align: center; color: var(--text-faint); }
+
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
@@ -584,4 +720,8 @@ td .time { font-size: 1rem; }
   .rank-row.no-slot { grid-template-columns: 1.75rem 1fr auto; }
   .time-inputs { grid-template-columns: repeat(2, 1fr); }
   .wr-panel { width: 100%; }
+  /* Previous and Next keep their arrows; the words go, so the row fits a phone. */
+  .pager { justify-content: center; }
+  .pager-step { font-size: 0; gap: 0; padding: 0; }
+  .pager-step svg { width: 18px; height: 18px; }
 }

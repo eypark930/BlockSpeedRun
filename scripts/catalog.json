@@ -1419,7 +1419,7 @@
     {"id":"minecraft:netherite_ingot","name":"Netherite Ingot","obtainable":true,"category":"Ores & Minerals","creativeTab":"Ingredients","source":"Craft","dimension":"nether"},
     {"id":"minecraft:stick","name":"Stick","obtainable":true,"category":"Ingredients","creativeTab":"Ingredients","source":"Craft","dimension":"overworld"},
     {"id":"minecraft:flint","name":"Flint","obtainable":true,"category":"Ingredients","creativeTab":"Ingredients","source":"Gather","dimension":"overworld"},
-    {"id":"minecraft:wheat","name":"Wheat Crops","obtainable":true,"category":"Plants","creativeTab":"Ingredients","source":"Gather","dimension":"overworld"},
+    {"id":"minecraft:wheat","name":"Wheat","obtainable":true,"category":"Plants","creativeTab":"Ingredients","source":"Gather","dimension":"overworld"},
     {"id":"minecraft:bone","name":"Bone","obtainable":true,"category":"Ingredients","creativeTab":"Ingredients","source":"Mob","dimension":"overworld"},
     {"id":"minecraft:feather","name":"Feather","obtainable":true,"category":"Ingredients","creativeTab":"Ingredients","source":"Mob","dimension":"overworld"},
     {"id":"minecraft:leather","name":"Leather","obtainable":true,"category":"Ingredients","creativeTab":"Ingredients","source":"Mob","dimension":"overworld"},

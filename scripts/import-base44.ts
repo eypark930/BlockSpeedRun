@@ -16,8 +16,7 @@ import { inArray } from "drizzle-orm";
 import { db } from "../src/db";
 import { block, category, comment, follow, report, run, setting, user } from "../src/db/schema";
 import { itemNameKeys } from "../src/lib/item-name";
-
-type Row = Record<string, string | number | boolean | null | undefined>;
+import { parseCsv, type Row } from "./csv";
 
 const dir = path.resolve(process.argv[2] ?? "data/base44");
 
@@ -32,41 +31,6 @@ function load(entity: string): Row[] {
   }
   console.log(`${entity}: no export found, skipped`);
   return [];
-}
-
-/** Minimal RFC 4180 CSV parser (quoted fields, escaped quotes, newlines inside quotes). */
-function parseCsv(text: string): Row[] {
-  const records: string[][] = [];
-  let field = "";
-  let record: string[] = [];
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') {
-        field += '"';
-        i++;
-      } else if (c === '"') quoted = false;
-      else field += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ",") {
-      record.push(field);
-      field = "";
-    }
-    else if (c === "\n" || c === "\r") {
-      if (c === "\r" && text[i + 1] === "\n") i++;
-      record.push(field);
-      records.push(record);
-      record = [];
-      field = "";
-    } else field += c;
-  }
-  if (field || record.length) {
-    record.push(field);
-    records.push(record);
-  }
-  const [header, ...body] = records.filter((r) => r.some((v) => v !== ""));
-  return body.map((r) => Object.fromEntries(header.map((h, i) => [h.trim(), r[i] ?? ""])));
 }
 
 const str = (v: unknown) => (v == null || v === "" ? null : String(v));
