@@ -1,0 +1,10 @@
+# Settings for `npm run preview` (the Cloudflare Worker running locally).
+# Copy to .dev.vars and fill in. Never commit .dev.vars.
+
+# The Worker can't open a file: database. Use a libSQL server: a Turso test database,
+# or `turso dev --db-file data/local.db` (serves the local file at http://127.0.0.1:8080).
+DATABASE_URL=http://127.0.0.1:8080
+DATABASE_AUTH_TOKEN=
+
+# Open the preview at this exact address; Better Auth rejects sign-ins from any other origin.
+BETTER_AUTH_URL=http://localhost:8787

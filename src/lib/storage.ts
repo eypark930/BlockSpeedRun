@@ -1,22 +1,49 @@
 import "server-only";
-import { db } from "@/db";
-import { upload } from "@/db/schema";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import type { R2Bucket } from "@cloudflare/workers-types";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 
-const ALLOWED = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
+const ALLOWED = new Map([
+  ["image/png", ".png"],
+  ["image/jpeg", ".jpg"],
+  ["image/webp", ".webp"],
+  ["image/gif", ".gif"],
+]);
 const MAX_BYTES = 2 * 1024 * 1024;
 
 /**
- * Stores an uploaded image and returns its public URL (/media/<id>).
- * Images live in the database, so uploads work the same locally and on hosts without a
- * persistent disk (Cloudflare Workers, Vercel). They are small: avatars and item icons.
- * Images uploaded before this change were written to public/uploads and still work.
+ * The R2 bucket that holds uploads when the site runs on Cloudflare (the UPLOADS binding in
+ * wrangler.jsonc). Undefined under `next dev` and `next start`, which use public/uploads instead.
  */
-export async function saveImage(file: File, _folder: "blocks" | "avatars", uploadedBy?: string): Promise<string> {
-  if (!ALLOWED.has(file.type)) throw new Error("Images must be PNG, JPEG, WebP or GIF.");
+export function uploadsBucket(): R2Bucket | undefined {
+  try {
+    return (getCloudflareContext().env as { UPLOADS?: R2Bucket }).UPLOADS;
+  } catch {
+    // Not running in a Cloudflare Worker.
+    return undefined;
+  }
+}
+
+/**
+ * Stores an uploaded image and returns its public URL, /uploads/<folder>/<file>.
+ * On Cloudflare it goes to R2 and is served by app/uploads/[...key]/route.ts;
+ * elsewhere it is written to public/uploads and served as a static file.
+ */
+export async function saveImage(file: File, folder: "blocks" | "avatars"): Promise<string> {
+  const ext = ALLOWED.get(file.type);
+  if (!ext) throw new Error("Images must be PNG, JPEG, WebP or GIF.");
   if (file.size > MAX_BYTES) throw new Error("Images must be 2 MB or smaller.");
-  const [row] = await db
-    .insert(upload)
-    .values({ contentType: file.type, data: Buffer.from(await file.arrayBuffer()), uploadedBy })
-    .returning({ id: upload.id });
-  return `/media/${row.id}`;
+  const key = `${folder}/${crypto.randomUUID()}${ext}`;
+  const bytes = await file.arrayBuffer();
+
+  const bucket = uploadsBucket();
+  if (bucket) {
+    await bucket.put(key, bytes, { httpMetadata: { contentType: file.type } });
+  } else {
+    const dir = path.join(process.cwd(), "public", "uploads", folder);
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(process.cwd(), "public", "uploads", key), Buffer.from(bytes));
+  }
+  return `/uploads/${key}`;
 }

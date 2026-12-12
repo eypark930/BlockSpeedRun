@@ -92,6 +92,9 @@ export const auth = betterAuth({
       },
     },
   },
+  // Rate limits are per client IP. Cloudflare sends it as cf-connecting-ip (and clients can't
+  // forge that header through Cloudflare); without it every visitor would share one limit.
+  advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] } },
   plugins: [
     // Roles ("user" / "admin"), bans and user management. `npm run make-admin` grants the first admin.
     admin({ bannedUserMessage: "This account has been banned. Ask in the Discord if you think this is a mistake." }),
