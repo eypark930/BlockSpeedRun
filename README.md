@@ -42,6 +42,7 @@ npm run make-admin -- you@example.com
 | `npm run db:seed -- --demo` | Also add fake `demo_…` players and runs, for local design work only |
 | `npm run db:demo` | Replace `data/local.db` with the committed demo database (backs up the old one to `.bak`) |
 | `npm run db:snapshot` | Write `data/demo.db` from `data/local.db`, keeping items, categories, runs and settings and dropping every account; commit it to update the demo |
+| `npm run db:copy [-- <file>]` | Copy `data/demo.db` (or another file) into a new, empty database at `DATABASE_URL`, such as Turso; see [Deploying to Cloudflare](#deploying-to-cloudflare) |
 | `npm run db:categories` | Put every block in its catalog category and set up the 14 category tabs (run after an import or a category change) |
 | `npm run sprites` | Copy Minecraft item icons into `public/sprites` (runs before dev and build) |
 | `npm run make-admin -- <email>` | Give an account the admin role |
@@ -122,13 +123,14 @@ The site runs as a Cloudflare Worker named `blockspeedrun`, built by [`@opennext
 
 ### One-time setup
 
-1. **Database.** Create a Turso database from the demo data with the [Turso CLI](https://docs.turso.tech/cli/installation) (on Windows it runs in WSL), then get its URL and a token:
-   ```bash
-   turso db create blockspeedrun --from-file data/demo.db
-   turso db show blockspeedrun --url
-   turso db tokens create blockspeedrun
+1. **Database.** In the Turso dashboard, create an empty database named `blockspeedrun`, then copy its `libsql://…` URL and create a read-and-write token for it. Copy the demo data into it from PowerShell. `npm run db:copy` reads the URL and token from the shell, never from `.env`. It copies everything in one transaction and refuses a database that already has tables. The last line clears the values from the shell.
+   ```powershell
+   $env:DATABASE_URL = "libsql://blockspeedrun-<you>.turso.io"
+   $env:DATABASE_AUTH_TOKEN = "<token>"
+   npm run db:copy
+   Remove-Item Env:DATABASE_URL, Env:DATABASE_AUTH_TOKEN
    ```
-   The repo's scripts work against it when `DATABASE_URL` and `DATABASE_AUTH_TOKEN` point at it, for example `npm run db:migrate` after a schema change, or `npm run make-admin -- you@example.com` once you've signed up on the live site.
+   The repo's other scripts work against Turso the same way, with those two variables set in the shell. For example, run `npm run db:migrate` after a schema change, or `npm run make-admin -- you@example.com` once you've signed up on the live site.
 2. **Cloudflare account and buckets.** Sign in, then create the two R2 buckets:
    ```bash
    npx wrangler login

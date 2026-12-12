@@ -20,6 +20,7 @@
     "db:demo": "tsx --env-file-if-exists=.env scripts/demo-db.ts restore",
     "db:demo:ensure": "tsx --env-file-if-exists=.env scripts/demo-db.ts ensure",
     "db:snapshot": "tsx --env-file-if-exists=.env scripts/demo-db.ts snapshot",
+    "db:copy": "tsx scripts/copy-db.ts",
     "make-admin": "tsx --env-file-if-exists=.env scripts/make-admin.ts",
     "import:base44": "tsx --env-file-if-exists=.env scripts/import-base44.ts",
     "import:runs": "tsx --env-file-if-exists=.env scripts/import-runs.ts",
