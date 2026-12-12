@@ -195,12 +195,6 @@ async function Podium({ items }: { items: Items }) {
   );
 }
 
-const sampleTimes = [
-  { runner: "BirchDash", ms: 48327 },
-  { runner: "CaveSkip", ms: 51204 },
-  { runner: "RedstoneFox", ms: 56790 },
-];
-
 function DailyChallenge() {
   return (
     <section className="daily" aria-labelledby="daily-title">
@@ -213,21 +207,6 @@ function DailyChallenge() {
             <p className="muted">Random seed</p>
           </div>
         </div>
-      </div>
-      <div className="stack-sm">
-        <div className="row spread wrap">
-          <h3>Today’s top 3</h3>
-          <span className="muted">Preview · Sample times</span>
-        </div>
-        <ol>
-          {sampleTimes.map(({ runner, ms }, index) => (
-            <li key={runner} className="row">
-              <strong>#{index + 1}</strong>
-              <span className="grow">{runner}</span>
-              <span className="time">{formatTime(ms)}</span>
-            </li>
-          ))}
-        </ol>
       </div>
     </section>
   );
