@@ -1,7 +1,7 @@
 import "server-only";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { normalizeItemName } from "./item-name";
+import { itemNameKeys } from "./item-name";
 
 let items: Record<string, string> | null = null;
 
@@ -17,24 +17,12 @@ function load() {
   return items;
 }
 
-/** Common names that differ from the in-game item name. */
-const ALIASES: Record<string, string> = {
-  "cooked beef": "steak",
-  "beef": "raw beef",
-  "lapis": "lapis lazuli",
-  "redstone": "redstone dust",
-  "xp bottle": "bottle o enchanting",
-  "bottle of enchanting": "bottle o enchanting",
-  "wood planks": "oak planks",
-};
-
 /** The icon for an item by its in-game name, e.g. "Oak Log" → "/sprites/oak_log.png". */
 export function spriteFor(name: string): string | null {
   const items = load();
-  const key = normalizeItemName(name);
-  // "Diamond Block" is called "Block of Diamond" in game.
-  const blockOf = key.endsWith(" block") ? `block of ${key.slice(0, -" block".length)}` : null;
-  const file = items[key] ?? items[ALIASES[key] ?? ""] ?? (blockOf ? items[blockOf] : undefined);
+  const file = itemNameKeys(name)
+    .map((key) => items[key])
+    .find(Boolean);
   return file ? `/sprites/${file}` : null;
 }
 
