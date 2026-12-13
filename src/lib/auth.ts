@@ -110,6 +110,17 @@ export const auth = betterAuth({
       },
     },
   },
+  // Kept in the database (rate_limit table) so the limits hold across every Cloudflare instance;
+  // in memory each instance would count separately. On by default in production only.
+  // Each rule replaces Better Auth's default for that path (3 tries per 10 seconds), counted per IP.
+  rateLimit: {
+    storage: "database",
+    customRules: {
+      "/sign-in/*": { window: 15 * 60, max: 20 },
+      "/sign-up/*": { window: 60 * 60, max: 10 },
+      "/request-password-reset": { window: 60 * 60, max: 5 },
+    },
+  },
   // Rate limits are per client IP. Cloudflare sends it as cf-connecting-ip (and clients can't
   // forge that header through Cloudflare); without it every visitor would share one limit.
   advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] } },
