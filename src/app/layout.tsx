@@ -3,7 +3,7 @@ import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "BlockSpeedRun", template: "%s | BlockSpeedRun" },
+  title: { default: "Minecraft Item Speedruns", template: "%s | Minecraft Item Speedruns" },
   description:
     "Race to obtain any Minecraft block or item. Submit your times, compete on leaderboards, and become the fastest.",
 };

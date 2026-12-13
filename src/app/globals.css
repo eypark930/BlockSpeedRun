@@ -36,6 +36,15 @@
   --shadow: 0 8px 24px -12px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.4);
 
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* The block: a square, bevelled box that sits on a 3px ledge, like an inventory toast. */
+  --block-bg: #1a1f27;
+  --block-bg-hover: #202631;
+  --block-edge: #0b0d12;
+  --block-light: #2d3544;
+  --block-dark: #12151c;
+  --block-ledge: #0a0c10;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -96,10 +105,36 @@ main {
 .prose { white-space: pre-wrap; max-width: 70ch; }
 
 .time {
+  font-family: var(--mono);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
-  color: var(--text);
+  color: #f8fafc;
+}
+/* Milliseconds sit smaller and dimmer than the whole seconds. */
+.time-ms {
+  font-size: 0.72em;
+  font-weight: 600;
+  color: #8c96a8;
+}
+.item-time-row {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.wr-tag {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  padding: 0.16rem 0.3rem;
+  background: rgb(240 192 80 / 0.14);
+  border: 1px solid rgb(240 192 80 / 0.32);
+  color: var(--gold);
+  text-decoration: none;
+  cursor: help;
 }
 .time-lg { font-size: 1.6rem; }
 .time-xl { font-size: clamp(2.25rem, 1.6rem + 2.5vw, 3.5rem); line-height: 1; }
@@ -248,8 +283,8 @@ legend { font-weight: 600; font-size: 0.88rem; color: var(--text-muted); margin-
 
 .panel {
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 2px solid var(--block-edge);
+  box-shadow: inset 2px 2px 0 #343e48, inset -2px -2px 0 var(--block-dark), 0 3px 0 var(--block-ledge);
   padding: 1.25rem;
 }
 .notice {
@@ -313,9 +348,8 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
   place-items: center;
   width: calc(var(--size) + 16px);
   height: calc(var(--size) + 16px);
-  border-radius: var(--radius-sm);
-  background: #2b313c;
-  box-shadow: inset 2px 2px 0 rgb(0 0 0 / 0.35), inset -2px -2px 0 rgb(255 255 255 / 0.06);
+  background: #12151c;
+  box-shadow: inset 2px 2px 0 #090b0f, inset -2px -2px 0 #2a3140;
 }
 .slot img { width: var(--size); height: var(--size); image-rendering: pixelated; }
 .slot-sm { --size: 24px; }
@@ -357,29 +391,6 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
   object-position: center bottom;
   image-rendering: pixelated;
 }
-.hero-controls {
-  position: absolute;
-  inset: auto 0 0.75rem;
-  max-width: 76rem;
-  margin: 0 auto;
-  padding-inline: var(--page-x);
-  display: flex;
-  justify-content: flex-end;
-  pointer-events: none;
-}
-.hero-toggle {
-  pointer-events: auto;
-  width: 2rem;
-  height: 2rem;
-  color: var(--text);
-  background: rgb(19 22 27 / 0.72);
-  border: 1px solid rgb(255 255 255 / 0.14);
-  opacity: 0.75;
-  transition: opacity 150ms var(--ease-out), background-color 150ms var(--ease-out);
-}
-.hero-scene:hover .hero-toggle,
-.hero-toggle:focus-visible { opacity: 1; }
-.hero-toggle:hover { background: rgb(19 22 27 / 0.92); }
 .hero-ground { position: relative; }
 .hero-fade {
   position: absolute;
@@ -431,51 +442,55 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
   gap: 0.75rem;
   align-items: center;
   padding: 0.7rem 0.8rem;
-  background: #1a1f27;
-  border: 2px solid #0b0d12;
+}
+/* Tiles and ranked rows share the block: bevel, ledge, and a lift on hover that lights the bevel
+   gold (a world record) or grass (open, or any other row). */
+.item-tile,
+.rank-row {
+  --lit: var(--grass);
+  --lit-dark: #2b4a24;
+  background: var(--block-bg);
+  border: 2px solid var(--block-edge);
   border-radius: 0;
   box-shadow:
-    inset 2px 2px 0 #2d3544,
-    inset -2px -2px 0 #12151c,
-    0 3px 0 #0a0c10;
+    inset 2px 2px 0 var(--block-light),
+    inset -2px -2px 0 var(--block-dark),
+    0 3px 0 var(--block-ledge);
   transition:
     background 130ms var(--ease-out),
     box-shadow 130ms var(--ease-out),
     translate 130ms var(--ease-out);
 }
-.item-tile:hover {
-  background: #202631;
+.item-tile.has-wr { --lit: var(--gold); --lit-dark: #664e18; }
+.item-tile:hover,
+.rank-row:has(.row-link):hover {
+  background: var(--block-bg-hover);
   translate: 0 -2px;
-}
-.item-tile.has-wr:hover {
   box-shadow:
-    inset 2px 2px 0 var(--gold),
-    inset -2px -2px 0 #664e18,
-    0 5px 0 #0a0c10;
+    inset 2px 2px 0 var(--lit),
+    inset -2px -2px 0 var(--lit-dark),
+    0 5px 0 var(--block-ledge);
 }
-.item-tile.is-open:hover {
-  box-shadow:
-    inset 2px 2px 0 var(--grass),
-    inset -2px -2px 0 #2b4a24,
-    0 5px 0 #0a0c10;
-}
-.item-tile:has(a:focus-visible) {
+.item-tile:has(a:focus-visible),
+.rank-row:has(a:focus-visible) {
   outline: 2px solid var(--grass-strong);
   outline-offset: 2px;
 }
-.item-tile a:focus-visible { outline: none; }
+.item-tile a:focus-visible,
+.rank-row a:focus-visible { outline: none; }
 
-.item-tile .slot {
-  border-radius: 0;
-  background: #12151c;
-  box-shadow: inset 2px 2px 0 #090b0f, inset -2px -2px 0 #2a3140;
+.item-tile .slot,
+.rank-row .slot {
   transition: background 130ms var(--ease-out);
 }
-.item-tile:hover .slot { background: #222938; }
-.item-tile .slot img {
+.item-tile:hover .slot,
+.rank-row:hover .slot { background: #222938; }
+.item-tile .slot img,
+.rank-row .slot img {
   transition: transform 140ms var(--ease-out), filter 140ms var(--ease-out);
 }
-.item-tile:hover .slot img {
+.item-tile:hover .slot img,
+.rank-row:has(.row-link):hover .slot img {
   transform: translateY(-1px) scale(1.06);
   filter: drop-shadow(0 3px 0 rgb(0 0 0 / 0.48));
 }
@@ -495,37 +510,12 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
 .item-tile h2 a::after { content: ""; position: absolute; inset: 0; }
 .item-tile h2 a:hover { color: inherit; }
 
-.item-time-row {
-  display: flex;
-  align-items: baseline;
-  gap: 0.4rem;
-  min-width: 0;
-}
 .item-tile .time {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 1.16rem;
-  font-weight: 800;
   line-height: 1.2;
-  color: #f8fafc;
-}
-.item-tile .time-ms {
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: #8c96a8;
-}
-.item-tile .wr-tag {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.65rem;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: 0.04em;
-  padding: 0.16rem 0.3rem;
-  background: rgb(240 192 80 / 0.14);
-  border: 1px solid rgb(240 192 80 / 0.32);
-  color: var(--gold);
 }
 .item-tile .open-wr {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--mono);
   font-size: 0.84rem;
   font-weight: 800;
   line-height: 1.35;
@@ -538,6 +528,90 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Run tiles (feed): the whole tile opens the run; the item and player links sit above it. */
+.run-tile h2 a::after { content: none; }
+.run-tile h2 a,
+.run-tile .item-meta a { position: relative; z-index: 1; }
+.run-tile h2 a:hover { color: var(--grass-strong); }
+.run-tile .item-meta a { color: var(--text-muted); font-weight: 600; }
+.run-tile .item-meta a:hover { color: var(--grass-strong); }
+
+/* Player tiles: a picture or initial in the slot, the world-record count set like a time. */
+.player-slot img { object-fit: cover; image-rendering: auto; }
+.player-slot > span {
+  font-family: var(--mono);
+  font-weight: 800;
+  font-size: calc(var(--size) * 0.55);
+  line-height: 1;
+  color: var(--text-muted);
+}
+
+/* Player tiers: everyone below the podium, grouped by world-record count into tool tiers. Each tier
+   is one block; its players are recessed name slots inside it. */
+.tier-list { display: grid; gap: 0.85rem; }
+.tier { --ore: var(--text-muted); }
+.tier-diamond { --ore: #4fe0d2; }
+.tier-gold { --ore: var(--gold); }
+.tier-iron { --ore: #dfe3e8; }
+.tier-stone { --ore: #a9afb8; }
+.tier-wood { --ore: #c99a5b; }
+.tier-chasing { --ore: var(--grass-strong); }
+.tier {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem 1.25rem 1.15rem;
+  background: color-mix(in srgb, var(--ore) 4%, var(--block-bg));
+  border: 2px solid var(--block-edge);
+  box-shadow:
+    inset 2px 2px 0 color-mix(in srgb, var(--ore) 30%, var(--block-light)),
+    inset -2px -2px 0 var(--block-dark),
+    0 3px 0 var(--block-ledge);
+}
+@media (min-width: 48rem) {
+  .tier { grid-template-columns: 15rem minmax(0, 1fr); align-items: start; column-gap: 1.5rem; }
+  /* The home page's ranks 4–10 band has only a short label, set level with the first row of chips. */
+  .tier-chasing { grid-template-columns: 8rem minmax(0, 1fr); }
+  .tier-chasing .tier-head { padding-top: 0.75rem; }
+}
+.tier-head { display: flex; gap: 0.75rem; align-items: center; }
+.tier-head h2, .tier-head h3 { color: var(--ore); font-size: 1.05rem; }
+.tier-range { color: var(--text-faint); font-size: 0.82rem; }
+.tier-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; align-content: start; }
+@media (min-width: 48rem) {
+  .tier-chips { padding-top: 0.35rem; }
+}
+.tier-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  max-width: 100%;
+  padding: 0.4rem 0.7rem;
+  background: var(--block-dark);
+  box-shadow: inset 2px 2px 0 #090b0f, inset -2px -2px 0 #262d3a;
+  font-weight: 700;
+  font-size: 0.92rem;
+  transition: box-shadow 130ms var(--ease-out), background 130ms var(--ease-out);
+}
+.tier-chip:hover {
+  color: var(--text);
+  background: #1b212c;
+  box-shadow: inset 2px 2px 0 #090b0f, inset -2px -2px 0 #262d3a, 0 0 0 2px color-mix(in srgb, var(--ore) 70%, transparent);
+}
+.tier-chip-rank {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+}
+.tier-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tier-chip-count {
+  font-family: var(--mono);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ore);
 }
 
 /* Popular items and daily challenge */
@@ -556,7 +630,10 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
   background: color-mix(in srgb, var(--metal) 6%, var(--surface));
   box-shadow: inset 0 3px var(--metal), inset 2px 0 #343943, inset -2px -2px #12151c, 0 3px #0a0c10;
 }
-.podium-step:hover { background: color-mix(in srgb, var(--metal) 12%, var(--surface)); }
+.podium-step:hover {
+  background: color-mix(in srgb, var(--metal) 12%, var(--surface));
+  box-shadow: inset 0 3px var(--metal), inset 2px 0 color-mix(in srgb, var(--metal) 55%, #343943), inset -2px -2px color-mix(in srgb, var(--metal) 30%, #12151c), 0 5px #0a0c10;
+}
 .podium-step:has(a:focus-visible) { outline-color: var(--metal); }
 .podium-step .slot { --size: 48px; }
 .podium-rank {
@@ -599,30 +676,48 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
 
 /* ---------- Ranked rows (leaderboards, feed, players) ---------- */
 
-.rows { display: grid; gap: 0.4rem; }
+.rows { display: grid; gap: 0.6rem; }
 .rank-row {
+  position: relative;
   display: grid;
   grid-template-columns: 3rem auto 1fr auto;
   align-items: center;
   gap: 0.85rem;
-  padding: 0.65rem 1rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  padding: 0.6rem 1rem;
 }
 .rank-row.no-slot { grid-template-columns: 3rem 1fr auto; }
-.rank-row.is-first { border-color: rgb(240 192 80 / 0.45); background: linear-gradient(var(--gold-soft), var(--gold-soft)), var(--surface); }
 .rank {
+  font-family: var(--mono);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--text-faint);
   text-align: center;
 }
-.is-first .rank { color: var(--gold); }
-.rank-row .time { font-size: 1.15rem; text-align: right; }
-.rank-row .time:hover { color: var(--grass-strong); }
+.rank svg { display: inline; vertical-align: -3px; }
+.rank-row .time { font-size: 1.15rem; }
+.rank-row .item-time-row { justify-content: flex-end; }
+/* The run link covers the whole row; the other links in it sit above. */
+.row-link::after { content: ""; position: absolute; inset: 0; }
+.row-link:hover { color: inherit; }
+.rank-row a:not(.row-link) { position: relative; z-index: 1; }
 .player { font-weight: 700; }
 a.player:hover { color: var(--grass-strong); }
+
+/* Ranked boards: the top three wear the podium's metals in their bevel and rank. */
+.board > li:nth-child(1) { --metal: var(--gold); }
+.board > li:nth-child(2) { --metal: #cad7e6; }
+.board > li:nth-child(3) { --metal: #efa570; }
+.board > li:nth-child(-n + 3) {
+  --lit: var(--metal);
+  --lit-dark: color-mix(in srgb, var(--metal) 35%, #12151c);
+  background: color-mix(in srgb, var(--metal) 6%, var(--block-bg));
+  box-shadow:
+    inset 2px 2px 0 color-mix(in srgb, var(--metal) 45%, var(--block-light)),
+    inset -2px -2px 0 var(--block-dark),
+    0 3px 0 var(--block-ledge);
+}
+.board > li:nth-child(-n + 3):hover { background: color-mix(in srgb, var(--metal) 11%, var(--block-bg)); }
+.board > li:nth-child(-n + 3) .rank { color: var(--metal); }
 
 /* ---------- Block & run pages ---------- */
 
@@ -630,15 +725,19 @@ a.player:hover { color: var(--grass-strong); }
 .breadcrumb a:hover { color: var(--text); }
 
 .item-hero { display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; }
+/* The record holder's block: the gold podium step. */
 .wr-panel {
   display: grid;
   gap: 0.3rem;
   padding: 1rem 1.25rem;
-  border-radius: var(--radius);
-  background: var(--gold-soft);
-  border: 1px solid rgb(240 192 80 / 0.35);
+  background: color-mix(in srgb, var(--gold) 7%, var(--surface));
+  border: 2px solid var(--block-edge);
+  box-shadow: inset 0 3px var(--gold), inset 2px 0 #343943, inset -2px -2px #12151c, 0 3px #0a0c10;
 }
 .wr-panel .label { color: var(--gold); font-weight: 700; font-size: 0.85rem; display: flex; gap: 0.35rem; align-items: center; }
+.wr-time .time { font-size: 1.75rem; line-height: 1.15; }
+.wr-time:hover .time { color: var(--gold); }
+.item-hero .slot { box-shadow: inset 2px 2px 0 #090b0f, inset -2px -2px 0 #2a3140, 0 0 0 2px var(--block-edge), 0 5px 0 var(--block-ledge); }
 
 .run-layout { display: grid; gap: 1.5rem; grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr); align-items: start; }
 @media (max-width: 860px) { .run-layout { grid-template-columns: 1fr; } }
@@ -660,11 +759,12 @@ a.player:hover { color: var(--grass-strong); }
 .stats dd { font-weight: 800; font-size: 1.25rem; font-variant-numeric: tabular-nums; order: 1; }
 
 .avatar {
+  flex: none;
   width: 72px;
   height: 72px;
-  border-radius: var(--radius);
   object-fit: cover;
-  background: var(--surface-3);
+  background: #12151c;
+  box-shadow: inset 2px 2px 0 #090b0f, inset -2px -2px 0 #2a3140;
   display: grid;
   place-items: center;
   font-weight: 800;
@@ -672,7 +772,7 @@ a.player:hover { color: var(--grass-strong); }
   color: var(--text-muted);
 }
 
-.comment { display: grid; gap: 0.35rem; padding: 0.85rem 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.comment { display: grid; gap: 0.35rem; padding: 0.85rem 1rem; background: var(--block-bg); border: 2px solid var(--block-edge); box-shadow: inset 2px 2px 0 var(--block-light), inset -2px -2px 0 var(--block-dark), 0 3px 0 var(--block-ledge); }
 
 /* ---------- Menus & dialog ---------- */
 
@@ -895,18 +995,19 @@ h3 { font-size: 0.95rem; font-weight: 700; color: var(--text); }
 .danger-zone { border-color: rgb(239 122 108 / 0.35); }
 
 /* Item picker on /submit */
-.pick-list { display: grid; gap: 0.4rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
+.pick-list { display: grid; gap: 0.6rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }
 .pick {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   padding: 0.5rem 0.75rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  background: var(--block-bg);
+  border: 2px solid var(--block-edge);
+  box-shadow: inset 2px 2px 0 var(--block-light), inset -2px -2px 0 var(--block-dark), 0 3px 0 var(--block-ledge);
+  transition: background 130ms var(--ease-out), box-shadow 130ms var(--ease-out), translate 130ms var(--ease-out);
   font-weight: 600;
 }
-.pick:hover { border-color: var(--grass); color: var(--text); }
+.pick:hover { background: var(--block-bg-hover); color: var(--text); translate: 0 -2px; box-shadow: inset 2px 2px 0 var(--grass), inset -2px -2px 0 #2b4a24, 0 5px 0 var(--block-ledge); }
 .pick .faint { font-weight: 400; font-size: 0.82rem; }
 
 /* Notifications menu */

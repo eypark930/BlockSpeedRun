@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
-  { href: "/", label: "Leaderboards" },
+  { href: "/", label: "Home" },
+  { href: "/leaderboards", label: "Leaderboards" },
   { href: "/feed", label: "Feed" },
   { href: "/players", label: "Players" },
   { href: "/rules", label: "Rules" },
@@ -12,7 +13,9 @@ const LINKS = [
 ];
 
 function isActive(pathname: string, href: string) {
-  return href === "/" ? pathname === "/" || pathname.startsWith("/blocks") : pathname.startsWith(href);
+  if (href === "/") return pathname === "/";
+  if (href === "/leaderboards") return pathname.startsWith("/leaderboards") || pathname.startsWith("/blocks");
+  return pathname.startsWith(href);
 }
 
 /** The main header links, with the current page marked. */

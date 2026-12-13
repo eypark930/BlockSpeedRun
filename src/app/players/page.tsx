@@ -1,8 +1,9 @@
-/* eslint-disable @next/next/no-img-element -- avatars come from uploads and social providers */
-import { Search, Trophy } from "lucide-react";
+import { Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { BlockImage } from "@/components/block-image";
+import { PODIUM_SIZE, PlayerChip, PlayerPodium, PlayerSlot, rankPlayers } from "@/components/player-ranks";
 import { getPlayerLeaderboard, searchRunNames, searchUsers, type PlayerBoard } from "@/lib/queries";
 import { playerHref } from "@/lib/player-link";
 import { displayName } from "@/lib/session";
@@ -13,6 +14,15 @@ const BOARDS: { value: PlayerBoard; label: string }[] = [
   { value: "combined", label: "Combined" },
   { value: "random", label: "Random Seed" },
   { value: "set", label: "Set Seed" },
+];
+
+/** Everyone below the podium is grouped by world-record count into the game's tool tiers. */
+const TIERS: { key: string; label: string; icon: string; min: number; max: number | null }[] = [
+  { key: "diamond", label: "Diamond", icon: "Diamond Pickaxe", min: 20, max: null },
+  { key: "gold", label: "Gold", icon: "Golden Pickaxe", min: 10, max: 19 },
+  { key: "iron", label: "Iron", icon: "Iron Pickaxe", min: 5, max: 9 },
+  { key: "stone", label: "Stone", icon: "Stone Pickaxe", min: 2, max: 4 },
+  { key: "wood", label: "Wood", icon: "Wooden Pickaxe", min: 1, max: 1 },
 ];
 
 export default function PlayersPage({ searchParams }: PageProps<"/players">) {
@@ -49,61 +59,89 @@ async function PlayerList({ searchParams }: Pick<PageProps<"/players">, "searchP
         <p className="faint">
           {found.length + names.length === 0 ? `No players match “${q}”.` : `Players matching “${q}”`} <Link className="link" href="/players">Back to the leaderboard</Link>
         </p>
-        <ul className="rows">
-          {found.map((p) => (
-            <li key={p.id} className="rank-row" style={{ gridTemplateColumns: "auto 1fr" }}>
-              {p.image ? (
-                <img className="avatar" src={p.image} alt="" width={36} height={36} style={{ width: 36, height: 36 }} />
-              ) : (
-                <span className="avatar" aria-hidden style={{ width: 36, height: 36, fontSize: 15 }}>{displayName(p).slice(0, 1).toUpperCase()}</span>
-              )}
-              <span className="stack-sm">
-                <Link className="player" href={`/profile/${p.id}`}>{displayName(p)}</Link>
-                {p.bio && <span className="faint clamp-1">{p.bio}</span>}
-              </span>
-            </li>
-          ))}
-          {names.map((n) => (
-            <li key={`name:${n.name.toLowerCase()}`} className="rank-row" style={{ gridTemplateColumns: "auto 1fr" }}>
-              <span className="avatar" aria-hidden style={{ width: 36, height: 36, fontSize: 15 }}>{n.name.slice(0, 1).toUpperCase()}</span>
-              <span className="stack-sm">
-                <Link className="player" href={playerHref(null, n.name)}>{n.name}</Link>
-                <span className="faint">{n.runs} {n.runs === 1 ? "run" : "runs"}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
+        {found.length + names.length > 0 && (
+          <ul className="item-grid">
+            {found.map((p) => (
+              <li key={p.id} className="item-tile">
+                <PlayerSlot image={p.image} name={displayName(p)} />
+                <div className="item-body">
+                  <h2><Link href={`/profile/${p.id}`}>{displayName(p)}</Link></h2>
+                  {p.bio && <span className="item-meta">{p.bio}</span>}
+                </div>
+              </li>
+            ))}
+            {names.map((n) => (
+              <li key={`name:${n.name.toLowerCase()}`} className="item-tile">
+                <PlayerSlot image={null} name={n.name} />
+                <div className="item-body">
+                  <h2><Link href={playerHref(null, n.name)}>{n.name}</Link></h2>
+                  <span className="item-meta">{n.runs} {n.runs === 1 ? "run" : "runs"}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     );
   }
 
   const players = await getPlayerLeaderboard(board);
+  const totalRecords = players.reduce((sum, p) => sum + p.records, 0);
+  const entries = rankPlayers(players);
+  const podium = entries.slice(0, PODIUM_SIZE);
+  const rest = entries.slice(PODIUM_SIZE);
 
   return (
-    <div className="stack">
-      {searchForm}
-      <nav aria-label="Leaderboard type" className="segmented" style={{ justifySelf: "start" }}>
-        {BOARDS.map((b) => (
-          <Link key={b.value} href={b.value === "combined" ? "/players" : `/players?board=${b.value}`} aria-current={board === b.value ? "true" : undefined}>
-            {b.label}
-          </Link>
-        ))}
-      </nav>
-      {players.length === 0 ? (
+    <div className="stack-lg">
+      <div className="stack">
+        {searchForm}
+        <nav aria-label="Leaderboard type" className="segmented" style={{ justifySelf: "start" }}>
+          {BOARDS.map((b) => (
+            <Link key={b.value} href={b.value === "combined" ? "/players" : `/players?board=${b.value}`} aria-current={board === b.value ? "true" : undefined}>
+              {b.label}
+            </Link>
+          ))}
+        </nav>
+      </div>
+      {entries.length === 0 ? (
         <div className="panel"><p className="muted">No world records yet.</p></div>
       ) : (
-        <ol className="rows">
-          {players.map((p, i) => {
-            const name = displayName({ username: p.username, name: p.user_name }, p.player_name);
-            return (
-              <li key={p.user_id ?? `name:${p.player_name}`} className={`rank-row no-slot${i === 0 ? " is-first" : ""}`}>
-                <span className="rank">{i === 0 ? <Trophy aria-label="1st" size={18} /> : i + 1}</span>
-                <Link className="player" href={playerHref(p.user_id, p.player_name)}>{name}</Link>
-                <span className="muted"><strong className="time">{p.records}</strong> {p.records === 1 ? "record" : "records"}</span>
-              </li>
-            );
-          })}
-        </ol>
+        <>
+          <section className="stack" aria-labelledby="top-players-title">
+            <h2 id="top-players-title">Top {podium.length === 1 ? "player" : `${podium.length} players`}</h2>
+            <PlayerPodium players={podium} totalRecords={totalRecords} />
+          </section>
+          {rest.length > 0 && (
+            <div className="tier-list">
+              {TIERS.map((tier) => {
+                const members = rest.filter((p) => p.records >= tier.min && (tier.max == null || p.records <= tier.max));
+                if (members.length === 0) return null;
+                const range = tier.max == null ? `${tier.min}+` : tier.min === tier.max ? `${tier.min}` : `${tier.min}–${tier.max}`;
+                const single = tier.min === tier.max;
+                return (
+                  <section key={tier.key} className={`tier tier-${tier.key}`} aria-labelledby={`tier-${tier.key}`}>
+                    <header className="tier-head">
+                      <BlockImage src={null} name={tier.icon} size="md" />
+                      <div className="stack-sm">
+                        <h2 id={`tier-${tier.key}`}>{tier.label} tier</h2>
+                        <p className="tier-range">
+                          {range} {single && tier.min === 1 ? "world record" : "world records"} · {members.length} {members.length === 1 ? "player" : "players"}
+                        </p>
+                      </div>
+                    </header>
+                    <ol className="tier-chips">
+                      {members.map((p) => (
+                        <li key={p.key}>
+                          <PlayerChip player={p} showCount={!single} />
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

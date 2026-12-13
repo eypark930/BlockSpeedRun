@@ -1,7 +1,6 @@
 "use client";
 
-import { Pause, Play } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import MinecraftBiomeBanner from "@/lib/biome-panorama";
 
 const W = MinecraftBiomeBanner.WIDTH;
@@ -41,16 +40,11 @@ function paintGround(scene: HTMLCanvasElement, ground: HTMLCanvasElement) {
  * The home-page hero: five biomes in one pixel-art panorama, from a snowy taiga at
  * dawn to twilight ruins at dusk, running edge to edge under the header. Its ground
  * dissolves into the page, and the children (the page title) sit in that dissolve.
- * It animates only while on screen, stays still for reduced-motion users, and can
- * be paused.
+ * It animates only while on screen and stays still for reduced-motion users.
  */
 export function BiomePanorama({ children }: { children: ReactNode }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const groundRef = useRef<HTMLCanvasElement>(null);
-  const bannerRef = useRef<MinecraftBiomeBanner | null>(null);
-  const pausedRef = useRef(false);
-  const [paused, setPaused] = useState(false);
-  const [canAnimate, setCanAnimate] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -59,48 +53,31 @@ export function BiomePanorama({ children }: { children: ReactNode }) {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     // The scene draws its first frame on creation, so a paused banner is still a picture.
     const banner = new MinecraftBiomeBanner(canvas, { paused: true, ignoreReducedMotion: true });
-    bannerRef.current = banner;
     // The bottom row is solid ground that never moves, so the fade is painted once.
     if (groundRef.current) paintGround(canvas, groundRef.current);
 
     let onScreen = false;
     const sync = () => {
-      const animate = onScreen && !pausedRef.current && !reducedMotion.matches && !document.hidden;
+      const animate = onScreen && !reducedMotion.matches && !document.hidden;
       if (animate === !banner.paused) return;
       banner.setPaused(!animate);
     };
-    const onMotionChange = () => {
-      setCanAnimate(!reducedMotion.matches);
-      sync();
-    };
-
     const observer = new IntersectionObserver(([entry]) => {
       onScreen = entry.isIntersecting;
       sync();
     });
     observer.observe(canvas);
-    reducedMotion.addEventListener("change", onMotionChange);
+    reducedMotion.addEventListener("change", sync);
     document.addEventListener("visibilitychange", sync);
-    onMotionChange();
+    sync();
 
     return () => {
       observer.disconnect();
-      reducedMotion.removeEventListener("change", onMotionChange);
+      reducedMotion.removeEventListener("change", sync);
       document.removeEventListener("visibilitychange", sync);
       banner.destroy();
-      bannerRef.current = null;
     };
   }, []);
-
-  const toggle = () => {
-    const next = !paused;
-    pausedRef.current = next;
-    setPaused(next);
-    const banner = bannerRef.current;
-    if (!banner) return;
-    if (next) banner.setPaused(true);
-    else if (banner.paused) banner.start();
-  };
 
   return (
     <section className="hero">
@@ -112,20 +89,6 @@ export function BiomePanorama({ children }: { children: ReactNode }) {
           role="img"
           aria-label="Pixel art of five Minecraft biomes from dawn to dusk: a snowy taiga cabin, oak plains with a stream, a cherry grove above a mineshaft where a player mines diamonds, a desert pyramid where a player throws an Eye of Ender, and twilight ruins with a nether portal."
         />
-        {canAnimate && (
-          <div className="hero-controls">
-            <button
-              type="button"
-              className="hero-toggle icon-btn"
-              onClick={toggle}
-              aria-pressed={paused}
-              aria-label={paused ? "Play banner animation" : "Pause banner animation"}
-              title={paused ? "Play animation" : "Pause animation"}
-            >
-              {paused ? <Play size={14} aria-hidden /> : <Pause size={14} aria-hidden />}
-            </button>
-          </div>
-        )}
       </div>
       <div className="hero-ground">
         <canvas ref={groundRef} className="hero-fade" width={W} height={FADE_ROWS} aria-hidden />

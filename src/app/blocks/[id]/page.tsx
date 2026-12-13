@@ -6,11 +6,12 @@ import { Suspense } from "react";
 import { submitRun } from "@/app/actions";
 import { RunForm } from "@/components/run-form";
 import { BlockImage } from "@/components/block-image";
+import { RunTime } from "@/components/run-time";
 import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
 import { getBlock, getBlockLeaderboard, getBlockWorldRecords } from "@/lib/queries";
 import { playerHref } from "@/lib/player-link";
 import { displayName, getCurrentUser } from "@/lib/session";
-import { formatDate, formatTime } from "@/lib/time";
+import { formatDate } from "@/lib/time";
 
 export async function generateMetadata({ params }: PageProps<"/blocks/[id]">): Promise<Metadata> {
   const b = await getBlock((await params).id);
@@ -42,11 +43,11 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
     <div className="stack-lg">
       <div className="stack">
         <nav className="breadcrumb" aria-label="Breadcrumb">
-          <Link href="/">All items</Link>
+          <Link href="/leaderboards">All items</Link>
           {b.category && (
             <>
               <ChevronRight aria-hidden size={14} />
-              <Link href={`/?category=${encodeURIComponent(b.category)}`}>{b.category}</Link>
+              <Link href={`/leaderboards?category=${encodeURIComponent(b.category)}`}>{b.category}</Link>
             </>
           )}
         </nav>
@@ -61,7 +62,9 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
           {wr && (
             <div className="wr-panel">
               <span className="label"><Trophy aria-hidden size={15} /> World record · {seedLabel}</span>
-              <Link href={`/runs/${wr.run_id}`} className="time time-lg">{formatTime(wr.time_ms)}</Link>
+              <Link href={`/runs/${wr.run_id}`} className="wr-time">
+                <RunTime ms={wr.time_ms} />
+              </Link>
               <span className="muted">
                 by{" "}
                 {wr.user_id ? (
@@ -106,9 +109,9 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
             <p className="muted">Submit the first one and the world record is yours.</p>
           </div>
         ) : (
-          <ol className="rows">
+          <ol className="rows board">
             {runs.map(({ run, player }, i) => (
-              <li key={run.id} className={`rank-row no-slot${i === 0 ? " is-first" : ""}`}>
+              <li key={run.id} className="rank-row no-slot">
                 <span className="rank">{i === 0 ? <Trophy aria-label="1st" size={18} /> : i + 1}</span>
                 <span className="stack-sm">
                   {player ? (
@@ -121,7 +124,9 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
                     {run.minecraftVersion && ` · ${run.minecraftVersion}`}
                   </span>
                 </span>
-                <Link href={`/runs/${run.id}`} className="time">{formatTime(run.timeMs)}</Link>
+                <Link href={`/runs/${run.id}`} className="row-link">
+                  <RunTime ms={run.timeMs} wr={i === 0} />
+                </Link>
               </li>
             ))}
           </ol>
