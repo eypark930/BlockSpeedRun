@@ -381,6 +381,7 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
 }
 .hero-scene {
   position: relative;
+  display: flow-root; /* keeps a stacked site notice's margin inside the sky */
   background: #3e6aa6; /* the dawn sky, shown until the first frame paints */
 }
 .hero-scene canvas {
@@ -390,6 +391,42 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
   object-fit: cover;
   object-position: center bottom;
   image-rendering: pixelated;
+}
+/* Site notice: a dismissible card over the top of the panorama, aligned to the
+   page column. On narrow screens the art is too short to cover, so it sits above it. */
+.site-notice {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 0.75rem;
+  margin: 0.75rem var(--page-x);
+  padding: 0.85rem 0.6rem 0.85rem 1rem;
+  background: rgb(27 31 38 / 0.94);
+  border: 2px solid var(--block-edge);
+  box-shadow: inset 2px 2px 0 #343e48, inset -2px -2px 0 var(--block-dark), 0 3px 0 var(--block-ledge), var(--shadow);
+  animation: site-notice-in 320ms var(--ease-out) both;
+}
+.site-notice-icon { color: var(--gold); margin-top: 0.1rem; }
+.site-notice-body { display: grid; gap: 0.3rem; }
+.site-notice h2 { font-size: 0.98rem; }
+.site-notice p { color: var(--text-muted); font-size: 0.88rem; line-height: 1.5; }
+.site-notice-close { margin-top: -0.3rem; }
+@media (min-width: 40rem) {
+  .site-notice {
+    position: absolute;
+    top: clamp(0.75rem, 2cqw, 1.5rem);
+    right: max(var(--page-x), calc(50% - 38rem + var(--page-x)));
+    width: min(26rem, calc(100% - 2 * var(--page-x)));
+    margin: 0;
+  }
+}
+@keyframes site-notice-in {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-notice { animation: none; }
 }
 .hero-ground { position: relative; }
 .hero-fade {

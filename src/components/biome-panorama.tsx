@@ -41,8 +41,9 @@ function paintGround(scene: HTMLCanvasElement, ground: HTMLCanvasElement) {
  * dawn to twilight ruins at dusk, running edge to edge under the header. Its ground
  * dissolves into the page, and the children (the page title) sit in that dissolve.
  * It animates only while on screen and stays still for reduced-motion users.
+ * An overlay (a site notice) floats over the top of the scene.
  */
-export function BiomePanorama({ children }: { children: ReactNode }) {
+export function BiomePanorama({ children, overlay }: { children: ReactNode; overlay?: ReactNode }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const groundRef = useRef<HTMLCanvasElement>(null);
 
@@ -82,6 +83,7 @@ export function BiomePanorama({ children }: { children: ReactNode }) {
   return (
     <section className="hero">
       <div className="hero-scene">
+        {overlay}
         <canvas
           ref={canvasRef}
           width={W}

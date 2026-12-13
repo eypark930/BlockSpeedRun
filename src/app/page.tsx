@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { BiomePanorama } from "@/components/biome-panorama";
 import { BlockImage } from "@/components/block-image";
 import { ItemTile } from "@/components/item-tile";
+import { MigrationNotice } from "@/components/migration-notice";
 import { PlayerChip, PlayerPodium, rankPlayers } from "@/components/player-ranks";
 import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
 import type { SeedType } from "@/db/schema";
@@ -18,7 +19,7 @@ const TOP_COUNT = 10;
 export default function HomePage({ searchParams }: PageProps<"/">) {
   return (
     <div className="stack-lg">
-      <BiomePanorama>
+      <BiomePanorama overlay={<MigrationNotice />}>
         <h1>Minecraft Item Speedruns</h1>
         <p>Race to obtain any Minecraft block or item. Submit your times, compete on leaderboards, and become the fastest.</p>
         <div className="hero-seed">
