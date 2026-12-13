@@ -6,8 +6,11 @@ import { BlockImage } from "@/components/block-image";
 import { ItemTile } from "@/components/item-tile";
 import { MigrationNotice } from "@/components/migration-notice";
 import { PlayerChip, PlayerPodium, rankPlayers } from "@/components/player-ranks";
+import { RunTime } from "@/components/run-time";
 import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
 import type { SeedType } from "@/db/schema";
+import { formatDay, getDailyChallenge, getTopThree } from "@/lib/daily-challenge";
+import { playerHref } from "@/lib/player-link";
 import { getPlayerLeaderboard, getPopularRecords, getSiteStats, listBlocksPage } from "@/lib/queries";
 import { displayName } from "@/lib/session";
 import { formatTime } from "@/lib/time";
@@ -105,7 +108,9 @@ async function Popular({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
           </div>
         </>
       )}
-      <DailyChallenge />
+      <Suspense fallback={null}>
+        <DailyChallenge />
+      </Suspense>
     </div>
   );
 }
@@ -151,17 +156,58 @@ async function Podium({ items, seedType, blockHref }: { items: Items; seedType: 
   );
 }
 
-function DailyChallenge() {
+/**
+ * Today's challenge: an item an admin planned for today, or a random one. Links to the item's
+ * leaderboard and always shows three places, open ones included, so there's something to chase.
+ */
+async function DailyChallenge() {
+  const challenge = await getDailyChallenge();
+  if (!challenge) return null;
+  const { item, seedType, date } = challenge;
+  const top = await getTopThree(item.id, seedType);
+  const seedQuery = seedType === "set" ? "seed=set" : "";
+  const places = [0, 1, 2].map((i) => top[i] ?? null);
   return (
     <section className="daily" aria-labelledby="daily-title">
-      <div className="stack">
+      <div className="row wrap spread">
         <h2 id="daily-title" className="row"><CalendarDays aria-hidden /> Daily challenge</h2>
-        <div className="row">
-          <BlockImage name="Golden Apple" src={null} size="lg" />
-          <div className="stack-sm">
-            <h3>Obtain a Golden Apple</h3>
-            <p className="muted">Random seed</p>
-          </div>
+        <span className="faint">{formatDay(date)} · a new item every day at 00:00 UTC</span>
+      </div>
+      <div className="daily-body">
+        <Link className="daily-item" href={`/blocks/${item.id}${seedQuery ? `?${seedQuery}` : ""}`}>
+          <BlockImage src={item.imageUrl} name={item.name} size="lg" />
+          <span className="stack-sm">
+            <h3>Obtain {item.name}</h3>
+            <span className="muted">{seedType === "set" ? "Set Seed" : "Random Seed"}</span>
+            <span className="daily-go">View leaderboard <ChevronRight aria-hidden size={15} /></span>
+          </span>
+        </Link>
+        <div className="stack-sm">
+          <h3 className="daily-top-title">Current top 3</h3>
+          <ol className="rows board daily-top">
+            {places.map((r, i) =>
+              r ? (
+                <li key={r.run_id} className="rank-row no-slot">
+                  <span className="rank">{i === 0 ? <Trophy aria-label="1st" size={16} /> : i + 1}</span>
+                  <Link className="player" href={playerHref(r.user_id, r.player_name)}>
+                    {r.user_id ? displayName({ username: r.username, name: r.user_name }, r.player_name) : r.player_name}
+                  </Link>
+                  <Link href={`/runs/${r.run_id}`} className="row-link" aria-label={`${formatTime(r.time_ms)}, view run`}>
+                    <RunTime ms={r.time_ms} wr={i === 0} />
+                  </Link>
+                </li>
+              ) : (
+                <li key={`open-${i}`} className="rank-row no-slot is-open">
+                  <span className="rank">{i + 1}</span>
+                  <span className="faint">{top.length === 0 && i === 0 ? "Open. Be the first!" : "Open"}</span>
+                  <span className="time" aria-hidden>--</span>
+                </li>
+              ),
+            )}
+          </ol>
+          <Link className="btn btn-primary" style={{ justifySelf: "start" }} href={`/submit?item=${item.id}${seedQuery ? `&${seedQuery}` : ""}`}>
+            Submit a run
+          </Link>
         </div>
       </div>
     </section>

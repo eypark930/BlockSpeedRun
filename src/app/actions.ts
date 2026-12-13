@@ -10,6 +10,7 @@ import {
   block,
   category,
   comment,
+  dailyChallenge,
   follow,
   notification,
   report,
@@ -23,6 +24,7 @@ import {
   type RunStatus,
 } from "@/db/schema";
 import { auth } from "@/lib/auth";
+import { DATE_PATTERN, utcDate } from "@/lib/daily-challenge";
 import { getFollowerIds, getWorldRecordHolder } from "@/lib/queries";
 import { displayName, getCurrentUser, requireAdmin, type CurrentUser } from "@/lib/session";
 import { blockArt } from "@/lib/sprites";
@@ -552,6 +554,56 @@ export async function saveCategory(_: FormState, formData: FormData): Promise<Fo
 export async function deleteCategory(id: string) {
   await requireAdmin();
   await db.delete(category).where(eq(category.id, id));
+  refreshSite();
+}
+
+// ---------- Admin: daily challenge ----------
+
+/** How far ahead admins can plan the daily challenge. */
+const DAILY_MAX_DAYS_AHEAD = 366;
+
+const dailySchema = z.object({
+  date: z.string().regex(DATE_PATTERN, "Pick a date."),
+  // An item name; empty means a random item that day.
+  item: z.string().trim().max(200).default(""),
+  seedType: z.enum(SEED_TYPES).default("random"),
+});
+
+export async function saveDailyChallenge(_: FormState, formData: FormData): Promise<FormState> {
+  const me = await requireAdmin();
+  const parsed = dailySchema.safeParse(fields(formData));
+  if (!parsed.success) return { error: firstError(parsed.error) };
+  const { date, item, seedType } = parsed.data;
+  if (date < utcDate()) return { error: "That day has already passed. Pick today or a later day." };
+  if (date > utcDate(DAILY_MAX_DAYS_AHEAD)) return { error: "You can plan up to a year ahead." };
+
+  let blockId: string | null = null;
+  if (item) {
+    const [found] = await db
+      .select({ id: block.id })
+      .from(block)
+      .where(sql`lower(${block.name}) = ${item.toLowerCase()}`)
+      .limit(1);
+    if (!found) return { error: `There's no item called “${item}”. Pick one from the list.` };
+    blockId = found.id;
+  }
+
+  await db
+    .insert(dailyChallenge)
+    .values({ date, blockId, seedType, updatedBy: me.id })
+    .onConflictDoUpdate({
+      target: dailyChallenge.date,
+      set: { blockId, seedType, updatedBy: me.id, updatedAt: new Date() },
+    });
+  refreshSite();
+  return { ok: true };
+}
+
+/** Removes a planned day, so it goes back to a random item on random seed. */
+export async function clearDailyChallenge(date: string) {
+  await requireAdmin();
+  if (!DATE_PATTERN.test(date)) return;
+  await db.delete(dailyChallenge).where(eq(dailyChallenge.date, date));
   refreshSite();
 }
 

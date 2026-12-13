@@ -182,3 +182,15 @@ export const notificationRelations = relations(notification, ({ one }) => ({
   actor: one(user, { fields: [notification.actorId], references: [user.id] }),
   run: one(run, { fields: [notification.runId], references: [run.id] }),
 }));
+
+// The home page's daily challenge, planned ahead by admins. `date` is the UTC day (YYYY-MM-DD).
+// A day with no row, or a row with no block, gets an item picked at random for that day.
+export const dailyChallenge = sqliteTable("daily_challenge", {
+  date: text("date").primaryKey(),
+  blockId: text("block_id").references(() => block.id, { onDelete: "set null" }),
+  seedType: text("seed_type", { enum: SEED_TYPES }).notNull().default("random"),
+  updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+    .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+    .notNull(),
+});

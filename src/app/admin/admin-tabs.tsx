@@ -8,6 +8,7 @@ const TABS = [
   { href: "/admin/users", label: "Players" },
   { href: "/admin/blocks", label: "Items" },
   { href: "/admin/categories", label: "Categories" },
+  { href: "/admin/daily", label: "Daily" },
   { href: "/rules/edit", label: "Rules" },
 ];
 

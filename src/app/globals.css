@@ -699,8 +699,39 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
   box-shadow: inset 2px 2px #343e48, inset -2px -2px #12151c, 0 3px #0a0c10;
 }
 .daily h2 { color: var(--grass-strong); }
-.daily .slot { --size: clamp(48px, 6vw, 80px); border-radius: 0; }
+.daily .daily-item .slot { --size: clamp(48px, 6vw, 80px); border-radius: 0; }
 .daily .muted { font-size: 0.85rem; }
+.daily-body { display: grid; gap: 1.25rem; }
+@media (min-width: 56rem) {
+  .daily-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: start; }
+}
+/* The challenge item: a block you can press, like the item tiles. */
+.daily-item {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem 1.1rem;
+  background: var(--block-bg);
+  border: 2px solid var(--block-edge);
+  box-shadow: inset 2px 2px 0 var(--block-light), inset -2px -2px 0 var(--block-dark), 0 3px 0 var(--block-ledge);
+  transition: background 130ms var(--ease-out), translate 130ms var(--ease-out), box-shadow 130ms var(--ease-out);
+}
+.daily-item:hover {
+  color: inherit;
+  background: var(--block-bg-hover);
+  translate: 0 -2px;
+  box-shadow: inset 2px 2px 0 var(--grass), inset -2px -2px 0 #2b4a24, 0 5px 0 var(--block-ledge);
+}
+.daily-item:active { translate: 0 0; }
+.daily-go { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.85rem; font-weight: 700; color: var(--grass-strong); }
+.daily-top-title { font-size: 0.85rem !important; color: var(--text-muted); }
+.daily-top .rank-row { padding-block: 0.55rem; }
+.daily-top .is-open { opacity: 0.6; }
+.daily-top .is-open .time { color: var(--text-faint); font-size: 1rem; }
+@media (prefers-reduced-motion: reduce) { .daily-item:hover { translate: none; } }
+.daily-form { align-items: end; }
+.daily-form .grow { min-width: 14rem; }
+.daily-day { align-items: center; }
 @media (min-width: 56rem) {
   .podium:has(li:nth-child(3)) li:nth-child(2) { order: -1; margin-top: 1rem; }
   .podium li:nth-child(3) { margin-top: 2rem; }
