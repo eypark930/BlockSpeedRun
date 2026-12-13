@@ -2,7 +2,10 @@ import { Download, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "Timer mod" };
+export const metadata: Metadata = {
+  title: "Timer mod",
+  description: "Download the BlockSpeedRun Timer, a Fabric mod that times your Minecraft item speedruns in game.",
+};
 
 /*
  * The BlockSpeedRun Timer mod (github.com/eypark930/BlockSpeedRunMod). When a new version is

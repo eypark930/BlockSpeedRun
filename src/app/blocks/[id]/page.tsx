@@ -11,11 +11,20 @@ import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
 import { getBlock, getBlockLeaderboard, getBlockWorldRecords } from "@/lib/queries";
 import { playerHref } from "@/lib/player-link";
 import { displayName, getCurrentUser } from "@/lib/session";
-import { formatDate } from "@/lib/time";
+import { formatDate, formatTime } from "@/lib/time";
 
 export async function generateMetadata({ params }: PageProps<"/blocks/[id]">): Promise<Metadata> {
-  const b = await getBlock((await params).id);
-  return { title: b ? `${b.name} Leaderboard` : "Item not found" };
+  const { id } = await params;
+  const [b, records] = await Promise.all([getBlock(id), getBlockWorldRecords(id)]);
+  if (!b) return { title: "Item not found" };
+  const wr = records.random ?? records.set;
+  const holder = wr && displayName({ username: wr.username, name: wr.user_name }, wr.player_name);
+  return {
+    title: `${b.name} Leaderboard`,
+    description: wr
+      ? `The fastest way to get ${b.name} in Minecraft: ${formatTime(wr.time_ms)} by ${holder} (${wr.seed_type} seed). Watch the run and try to beat it.`
+      : `No one holds the speedrun record for getting ${b.name} in Minecraft yet. Submit the first run and it's yours.`,
+  };
 }
 
 export default function BlockPage(props: PageProps<"/blocks/[id]">) {

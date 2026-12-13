@@ -8,7 +8,10 @@ import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
 import type { SeedType } from "@/db/schema";
 import { getSiteStats, listBlocksPage, listCategories } from "@/lib/queries";
 
-export const metadata: Metadata = { title: "Leaderboards" };
+export const metadata: Metadata = {
+  title: "Leaderboards",
+  description: "Every Minecraft block and item with its speedrun world record. Pick one to beat, or take an open record.",
+};
 
 /** Items per page: divides evenly into rows of 2, 3, 4, 5 or 6 tiles. */
 const PAGE_SIZE = 60;

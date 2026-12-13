@@ -10,7 +10,10 @@ import { getBlock, getBlockWorldRecords, listBlocksPage } from "@/lib/queries";
 import { requireUser } from "@/lib/session";
 import { formatTime } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Submit a run" };
+export const metadata: Metadata = {
+  title: "Submit a run",
+  description: "Submit your Minecraft item speedrun. It goes on the leaderboard straight away.",
+};
 
 export default function SubmitPage({ searchParams }: PageProps<"/submit">) {
   return (

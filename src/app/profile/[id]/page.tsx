@@ -12,7 +12,13 @@ import { formatDate } from "@/lib/time";
 
 export async function generateMetadata({ params }: PageProps<"/profile/[id]">): Promise<Metadata> {
   const profile = await getUserProfile((await params).id);
-  return { title: profile ? displayName(profile.user) : "Player not found" };
+  if (!profile) return { title: "Player not found" };
+  const name = displayName(profile.user);
+  const records = profile.worldRecordRunIds.size;
+  return {
+    title: name,
+    description: `${name}'s Minecraft item speedruns: ${records} world ${records === 1 ? "record" : "records"} from ${profile.runs.length} ${profile.runs.length === 1 ? "run" : "runs"}.`,
+  };
 }
 
 type Tab = "runs" | "followers" | "following";
