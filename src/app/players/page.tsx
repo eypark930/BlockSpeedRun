@@ -1,9 +1,9 @@
-/* eslint-disable @next/next/no-img-element -- avatars come from uploads and social providers */
-import { Search, Trophy } from "lucide-react";
+import { Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BlockImage } from "@/components/block-image";
+import { PODIUM_SIZE, PlayerChip, PlayerPodium, PlayerSlot, rankPlayers } from "@/components/player-ranks";
 import { getPlayerLeaderboard, searchRunNames, searchUsers, type PlayerBoard } from "@/lib/queries";
 import { playerHref } from "@/lib/player-link";
 import { displayName } from "@/lib/session";
@@ -15,8 +15,6 @@ const BOARDS: { value: PlayerBoard; label: string }[] = [
   { value: "random", label: "Random Seed" },
   { value: "set", label: "Set Seed" },
 ];
-
-const PODIUM_SIZE = 3;
 
 /** Everyone below the podium is grouped by world-record count into the game's tool tiers. */
 const TIERS: { key: string; label: string; icon: string; min: number; max: number | null }[] = [
@@ -38,25 +36,6 @@ export default function PlayersPage({ searchParams }: PageProps<"/players">) {
         <PlayerList searchParams={searchParams} />
       </Suspense>
     </div>
-  );
-}
-
-/** A player's picture, or their initial, in an inventory slot. */
-function PlayerSlot({ image, name, size = "md" }: { image: string | null; name: string; size?: "md" | "base" }) {
-  return (
-    <span className={`slot player-slot${size === "base" ? "" : ` slot-${size}`}`}>
-      {image ? <img src={image} alt="" loading="lazy" decoding="async" /> : <span aria-hidden>{name.slice(0, 1).toUpperCase()}</span>}
-    </span>
-  );
-}
-
-/** A world-record count, set like a run time with its WR tag. */
-function RecordCount({ records }: { records: number }) {
-  return (
-    <span className="item-time-row">
-      <span className="time">{records.toLocaleString()}</span>
-      <abbr className="wr-tag" title={records === 1 ? "World record" : "World records"}>WR</abbr>
-    </span>
   );
 }
 
@@ -108,13 +87,7 @@ async function PlayerList({ searchParams }: Pick<PageProps<"/players">, "searchP
 
   const players = await getPlayerLeaderboard(board);
   const totalRecords = players.reduce((sum, p) => sum + p.records, 0);
-  const entries = players.map((p, i) => ({
-    ...p,
-    rank: i + 1,
-    key: p.user_id ?? `name:${p.player_name}`,
-    name: displayName({ username: p.username, name: p.user_name }, p.player_name),
-    href: playerHref(p.user_id, p.player_name),
-  }));
+  const entries = rankPlayers(players);
   const podium = entries.slice(0, PODIUM_SIZE);
   const rest = entries.slice(PODIUM_SIZE);
 
@@ -136,21 +109,7 @@ async function PlayerList({ searchParams }: Pick<PageProps<"/players">, "searchP
         <>
           <section className="stack" aria-labelledby="top-players-title">
             <h2 id="top-players-title">Top {podium.length === 1 ? "player" : `${podium.length} players`}</h2>
-            <ol className="podium">
-              {podium.map((p) => (
-                <li key={p.key} className="item-tile podium-step">
-                  <div className="podium-rank">
-                    <Trophy size={18} aria-hidden /> #{p.rank}
-                    <span>{Math.round((p.records / totalRecords) * 100)}% of all WRs</span>
-                  </div>
-                  <PlayerSlot image={p.image} name={p.name} size="base" />
-                  <div className="item-body">
-                    <h3><Link href={p.href}>{p.name}</Link></h3>
-                    <RecordCount records={p.records} />
-                  </div>
-                </li>
-              ))}
-            </ol>
+            <PlayerPodium players={podium} totalRecords={totalRecords} />
           </section>
           {rest.length > 0 && (
             <div className="tier-list">
@@ -173,15 +132,7 @@ async function PlayerList({ searchParams }: Pick<PageProps<"/players">, "searchP
                     <ol className="tier-chips">
                       {members.map((p) => (
                         <li key={p.key}>
-                          <Link className="tier-chip" href={p.href}>
-                            <span className="tier-chip-rank"><span className="sr-only">Rank </span>{p.rank}</span>
-                            <span className="tier-chip-name">{p.name}</span>
-                            {!single && (
-                              <span className="tier-chip-count">
-                                {p.records}<span className="sr-only"> world records</span>
-                              </span>
-                            )}
-                          </Link>
+                          <PlayerChip player={p} showCount={!single} />
                         </li>
                       ))}
                     </ol>

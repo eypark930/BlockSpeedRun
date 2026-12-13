@@ -4,14 +4,16 @@ import { Suspense } from "react";
 import { BiomePanorama } from "@/components/biome-panorama";
 import { BlockImage } from "@/components/block-image";
 import { ItemTile } from "@/components/item-tile";
+import { PlayerChip, PlayerPodium, rankPlayers } from "@/components/player-ranks";
 import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
 import type { SeedType } from "@/db/schema";
-import { getPopularRecords, getSiteStats, listBlocksPage } from "@/lib/queries";
+import { getPlayerLeaderboard, getPopularRecords, getSiteStats, listBlocksPage } from "@/lib/queries";
 import { displayName } from "@/lib/session";
 import { formatTime } from "@/lib/time";
 
 const PODIUM_SIZE = 3;
-const POPULAR_COUNT = PODIUM_SIZE + 10;
+/** The home page shows the top ten: ten items, and ten players. */
+const TOP_COUNT = 10;
 
 export default function HomePage({ searchParams }: PageProps<"/">) {
   return (
@@ -27,6 +29,9 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
       </BiomePanorama>
       <Suspense fallback={<p className="muted">Loading items…</p>}>
         <Popular searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={<p className="muted">Loading players…</p>}>
+        <TopPlayers />
       </Suspense>
     </div>
   );
@@ -50,7 +55,7 @@ async function Popular({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const seedLabel = seedType === "random" ? "Random Seed" : "Set Seed";
   const [stats, result] = await Promise.all([
     getSiteStats(),
-    listBlocksPage({ seedType, page: 1, pageSize: POPULAR_COUNT }),
+    listBlocksPage({ seedType, page: 1, pageSize: TOP_COUNT }),
   ]);
   // Popular lists only items someone has actually run.
   const blocks = result.items.filter((b) => b.runCount > 0);
@@ -158,6 +163,42 @@ function DailyChallenge() {
           </div>
         </div>
       </div>
+    </section>
+  );
+}
+
+/** The ten players with the most world records, across both seed types, to give everyone a target. */
+async function TopPlayers() {
+  const all = rankPlayers(await getPlayerLeaderboard("combined"));
+  if (all.length === 0) return null;
+  const totalRecords = all.reduce((sum, p) => sum + p.records, 0);
+  const top = all.slice(0, TOP_COUNT);
+  const chasing = top.slice(PODIUM_SIZE);
+  return (
+    <section className="stack" aria-labelledby="top-players-title">
+      <div className="row wrap spread">
+        <h2 id="top-players-title">Top {top.length} players</h2>
+        <Link className="btn" href="/players">
+          Full player leaderboard <ChevronRight size={16} aria-hidden />
+        </Link>
+      </div>
+      <PlayerPodium players={top} totalRecords={totalRecords} />
+      {chasing.length > 0 && (
+        <section className="tier tier-chasing" aria-labelledby="chasing-title">
+          <header className="tier-head">
+            <h3 id="chasing-title">
+              {chasing.length === 1 ? `Rank ${PODIUM_SIZE + 1}` : `Ranks ${PODIUM_SIZE + 1}–${top.length}`}
+            </h3>
+          </header>
+          <ol className="tier-chips">
+            {chasing.map((p) => (
+              <li key={p.key}>
+                <PlayerChip player={p} />
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
     </section>
   );
 }
