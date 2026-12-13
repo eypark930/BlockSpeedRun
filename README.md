@@ -34,7 +34,7 @@ npm run make-admin -- you@example.com
 | --- | --- |
 | `npm run dev` / `build` / `start` | Next.js dev server (applies new migrations to the local database first), production build, production server |
 | `npm run preview` | Build the Cloudflare Worker and run it locally at http://localhost:8787 (needs a `.dev.vars`, see below) |
-| `npm run deploy` | Build the Cloudflare Worker and deploy it (see [Deploying to Cloudflare](#deploying-to-cloudflare)) |
+| `npm run deploy` | Build the Cloudflare Worker and deploy it from your computer. Normally not needed: merging to `main` deploys (see [Deploying](#deploying)) |
 | `npm run db:generate` | Write a migration after changing `src/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations |
 | `npm run db:studio` | Browse the database |
@@ -100,6 +100,16 @@ drizzle/          SQL migrations
 
 Pages read the session or the URL, so every page renders on request, with its data inside a `<Suspense>` boundary so the page streams. Mutations call `revalidatePath("/", "layout")`.
 
+## Public API (for the Minecraft mod)
+
+Read-only JSON, no sign-in, cached for a short time. Items are matched to their in-game id (`minecraft:clay_ball`) through `scripts/catalog.json` (`src/lib/mod-api.ts`).
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /api/v1/items` | Every item with its `itemId`, category and world record (time, player, run count) per seed type |
+| `GET /api/v1/leaderboard?item=minecraft:clay_ball&seed=random&limit=50` | One item's ranked board (`worldRecord`, `runs`, `total`) and its 10 newest runs (`recent`). `?block=<site item id>` works too |
+| `GET /api/v1/recent?limit=20&seed=random` | The newest verified runs across every item |
+
 ## Moving data over from Base44
 
 1. In the Base44 dashboard, export each entity: `Category`, `Block`, `User`, `SpeedRun`, `Follow`, `Comment`, `Report`, `Settings`.
@@ -148,14 +158,15 @@ The site runs as a Cloudflare Worker named `blockspeedrun`, built by [`@opennext
 
 ### Deploying
 
-The recommended way is **Workers Builds**, which deploys on every push to `main`: in the Cloudflare dashboard, open **Workers & Pages → Create → Import a repository**, pick this repository, and set:
+**Merging to `main` deploys the site.** The `blockspeedrun` Worker is connected to this repository with [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/): every push to `main` builds the Worker on Cloudflare and deploys it, live about a minute and a half later. There's nothing to run by hand. Follow a build in the dashboard under **Workers & Pages → blockspeedrun → Deployments**, where each one is listed with its commit and a link to its build log.
+
+The connection lives in the Worker's **Settings → Builds**:
+- Git repository: `eypark930/BlockSpeedRun`, production branch `main`
 - Build command: `npx opennextjs-cloudflare build`
 - Deploy command: `npx opennextjs-cloudflare deploy`
-- Build variable: `NEXT_PUBLIC_DISCORD_INVITE_URL` (it's written into the page at build time)
+- Build variable `NEXT_PUBLIC_DISCORD_INVITE_URL`: the Discord invite shown in the header and the BETA note. It's written into the page at build time, so it can't be a Worker secret, and changing it only takes effect after a new build (push to `main`, or **Retry build** on the latest one under **Deployments**).
 
-Building there is better than building on your own computer for two reasons. OpenNext warns that it isn't fully supported on Windows. And the build copies the values in your local `.env` into the Worker as defaults for any variable that isn't set as a secret, which would upload your development secrets.
-
-To deploy from your own computer anyway, run `npm run deploy` after setting every secret above.
+Don't run `npm run deploy` as well: the next push to `main` replaces whatever it deployed anyway. It's only for when Workers Builds is down, and then only after every secret above is set. Building on your own computer is worse for two reasons. OpenNext warns that it isn't fully supported on Windows. And the build copies the values in your local `.env` into the Worker as defaults for any variable that isn't set as a secret, which would upload your development secrets.
 
 Deploys don't run migrations. Before merging a change that adds one, run `npm run db:migrate` with `DATABASE_URL` and `DATABASE_AUTH_TOKEN` pointing at the production database.
 
