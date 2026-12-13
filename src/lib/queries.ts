@@ -365,6 +365,27 @@ export async function getNotifications(userId: string, limit = 20) {
   return rows.map((r) => ({ ...r, blockName: r.run ? (blockName.get(r.run.blockId) ?? null) : null }));
 }
 
+// ---------- Sitemap ----------
+
+/** Everything with a public page of its own: items, verified runs and the players who have runs. */
+export async function getSitemapData() {
+  const [blocks, runs, users, names] = await Promise.all([
+    db.select({ id: block.id }).from(block).orderBy(asc(block.name)),
+    db.select({ id: run.id, blockId: run.blockId, createdAt: run.createdAt }).from(run).where(eq(run.status, "verified")),
+    db
+      .selectDistinct({ id: user.id })
+      .from(run)
+      .innerJoin(user, eq(user.id, run.userId))
+      .where(and(eq(run.status, "verified"), sql`coalesce(${user.banned}, 0) = 0`)),
+    db
+      .select({ name: sql<string>`min(${run.playerName})` })
+      .from(run)
+      .where(and(sql`${run.userId} is null`, eq(run.status, "verified")))
+      .groupBy(sql`lower(${run.playerName})`),
+  ]);
+  return { blocks, runs, userIds: users.map((u) => u.id), playerNames: names.map((n) => n.name) };
+}
+
 // ---------- Settings (rules) ----------
 
 export async function getSetting(key: string) {

@@ -8,7 +8,10 @@ import { getPlayerLeaderboard, searchRunNames, searchUsers, type PlayerBoard } f
 import { playerHref } from "@/lib/player-link";
 import { displayName } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Player Leaderboard" };
+export const metadata: Metadata = {
+  title: "Player Leaderboard",
+  description: "Players ranked by how many Minecraft item speedrun world records they hold, on random and set seeds.",
+};
 
 const BOARDS: { value: PlayerBoard; label: string }[] = [
   { value: "combined", label: "Combined" },

@@ -15,7 +15,21 @@ import { isHttpUrl, videoEmbed } from "@/lib/video";
 
 export async function generateMetadata({ params }: PageProps<"/runs/[id]">): Promise<Metadata> {
   const row = await getRun((await params).id);
-  return { title: row ? `${row.block.name} in ${formatTime(row.run.timeMs)}` : "Run not found" };
+  if (!row) return { title: "Run not found" };
+  const { run, block, player } = row;
+  const title = `${block.name} in ${formatTime(run.timeMs)}`;
+  // A reported or rejected run is hidden from leaderboards, so keep it out of search results too.
+  if (run.status !== "verified") return { title, robots: { index: false } };
+  const rank = await getRunRank(run);
+  const who = displayName(player, run.playerName);
+  const what = `${block.name} in ${formatTime(run.timeMs)} (${run.seedType} seed)`;
+  return {
+    title,
+    description:
+      rank === 1
+        ? `World record: ${who} got ${what}. Watch the Minecraft speedrun and try to beat it.`
+        : `${who} got ${what}, rank #${rank} on BlockSpeedRun. Watch the Minecraft speedrun and try to beat it.`,
+  };
 }
 
 export default function RunPage(props: PageProps<"/runs/[id]">) {

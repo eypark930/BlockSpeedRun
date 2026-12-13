@@ -4,7 +4,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { SiteCopy } from "@/components/site-copy";
 
-export const metadata: Metadata = { title: "Rules" };
+export const metadata: Metadata = {
+  title: "Rules",
+  description: "How to time and record a Minecraft item speedrun so it counts on BlockSpeedRun.",
+};
 
 const discordUrl = process.env.NEXT_PUBLIC_DISCORD_INVITE_URL;
 

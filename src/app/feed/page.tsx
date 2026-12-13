@@ -9,7 +9,10 @@ import { getRecentRuns } from "@/lib/queries";
 import { displayName } from "@/lib/session";
 import { formatDate } from "@/lib/time";
 
-export const metadata: Metadata = { title: "Feed" };
+export const metadata: Metadata = {
+  title: "Feed",
+  description: "The newest Minecraft item speedruns on BlockSpeedRun, with world records marked.",
+};
 
 export default function FeedPage({ searchParams }: PageProps<"/feed">) {
   return (

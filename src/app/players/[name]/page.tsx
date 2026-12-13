@@ -19,7 +19,12 @@ function decodeName(raw: string) {
 
 export async function generateMetadata({ params }: PageProps<"/players/[name]">): Promise<Metadata> {
   const profile = await getNamedPlayerProfile(decodeName((await params).name));
-  return { title: profile ? profile.name : "Player not found" };
+  if (!profile) return { title: "Player not found" };
+  const records = profile.worldRecordRunIds.size;
+  return {
+    title: profile.name,
+    description: `${profile.name}'s Minecraft item speedruns: ${records} world ${records === 1 ? "record" : "records"} from ${profile.runs.length} ${profile.runs.length === 1 ? "run" : "runs"}.`,
+  };
 }
 
 export default function NamedPlayerPage(props: PageProps<"/players/[name]">) {
