@@ -1,11 +1,11 @@
-import { Trophy } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BlockImage } from "@/components/block-image";
+import { RunTime } from "@/components/run-time";
 import { getNamedPlayerProfile } from "@/lib/queries";
-import { formatDate, formatTime } from "@/lib/time";
+import { formatDate } from "@/lib/time";
 
 /** A player known only by the name on their runs: imported runs and runs without an account. */
 
@@ -63,16 +63,12 @@ async function NamedPlayer({ params }: Pick<PageProps<"/players/[name]">, "param
         <h2 id="bests-heading">Personal bests</h2>
         <ul className="item-grid">
           {[...bests.values()].map(({ run, block }) => (
-            <li key={`${block.id}:${run.seedType}`} className="item-tile">
+            <li key={`${block.id}:${run.seedType}`} className={`item-tile${worldRecordRunIds.has(run.id) ? " has-wr" : ""}`}>
               <BlockImage src={block.imageUrl} name={block.name} size="md" />
-              <div className="stack-sm">
+              <div className="item-body">
                 <h2><Link href={`/runs/${run.id}`}>{block.name}</Link></h2>
-                <span className="time">{formatTime(run.timeMs)}</span>
-                {worldRecordRunIds.has(run.id) ? (
-                  <span className="badge badge-gold" style={{ justifySelf: "start" }}><Trophy aria-hidden size={12} /> World record</span>
-                ) : (
-                  <span className="faint">{run.seedType === "random" ? "Random Seed" : "Set Seed"}</span>
-                )}
+                <RunTime ms={run.timeMs} wr={worldRecordRunIds.has(run.id)} />
+                <span className="item-meta">{run.seedType === "random" ? "Random Seed" : "Set Seed"}</span>
               </div>
             </li>
           ))}
@@ -89,7 +85,7 @@ async function NamedPlayer({ params }: Pick<PageProps<"/players/[name]">, "param
                 <Link className="player" href={`/blocks/${block.id}`}>{block.name}</Link>
                 <span className="faint">{formatDate(run.createdAt)} · {run.seedType === "random" ? "Random Seed" : "Set Seed"}</span>
               </span>
-              <Link href={`/runs/${run.id}`} className="time">{formatTime(run.timeMs)}</Link>
+              <Link href={`/runs/${run.id}`} className="row-link"><RunTime ms={run.timeMs} /></Link>
             </li>
           ))}
         </ul>

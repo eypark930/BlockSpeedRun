@@ -1,12 +1,13 @@
-import { Search, Trophy } from "lucide-react";
+import { Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BlockImage } from "@/components/block-image";
+import { RunTime } from "@/components/run-time";
 import { playerHref } from "@/lib/player-link";
 import { getRecentRuns } from "@/lib/queries";
 import { displayName } from "@/lib/session";
-import { formatDate, formatTime } from "@/lib/time";
+import { formatDate } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Feed" };
 
@@ -58,30 +59,25 @@ async function RunList({ searchParams }: Pick<PageProps<"/feed">, "searchParams"
           <p className="muted">No {wrOnly ? "world records" : "runs"}{q ? ` for “${q}”` : " yet"}.</p>
         </div>
       ) : (
-        <ul className="rows">
+        <ul className="item-grid">
           {runs.map((r) => (
-            <li
-              key={r.run_id}
-              className={`rank-row${r.is_wr ? " is-first" : ""}`}
-              style={{ gridTemplateColumns: "auto 1fr auto" }}
-            >
+            <li key={r.run_id} className={`item-tile run-tile${r.is_wr ? " has-wr" : ""}`}>
               <BlockImage src={r.block_image_url} name={r.block_name} size="md" />
-              <span className="stack-sm">
-                <span className="row wrap" style={{ gap: "0.5rem" }}>
-                  <Link className="player" href={`/blocks/${r.block_id}`}>{r.block_name}</Link>
-                  {r.is_wr ? (
-                    <span className="badge badge-gold"><Trophy aria-hidden size={12} /> World record</span>
-                  ) : null}
-                </span>
-                <span className="faint">
-                  {r.seed_type === "random" ? "Random Seed" : "Set Seed"} ·{" "}
-                  <Link className="link" href={playerHref(r.user_id, r.player_name)}>
+              <div className="item-body">
+                <h2><Link href={`/blocks/${r.block_id}`}>{r.block_name}</Link></h2>
+                <Link href={`/runs/${r.run_id}`} className="row-link">
+                  <RunTime ms={r.time_ms} wr={Boolean(r.is_wr)} />
+                </Link>
+                <span className="item-meta">
+                  by{" "}
+                  <Link href={playerHref(r.user_id, r.player_name)}>
                     {r.user_id ? displayName({ username: r.username, name: r.user_name }, r.player_name) : r.player_name}
                   </Link>
-                  {" · "}{formatDate(new Date(r.created_at))}
                 </span>
-              </span>
-              <Link href={`/runs/${r.run_id}`} className="time">{formatTime(r.time_ms)}</Link>
+                <span className="item-meta">
+                  {r.seed_type === "random" ? "Random Seed" : "Set Seed"} · {formatDate(new Date(r.created_at))}
+                </span>
+              </div>
             </li>
           ))}
         </ul>

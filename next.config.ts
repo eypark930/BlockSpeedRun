@@ -14,6 +14,16 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // The full item list moved from the home page to /leaderboards; old links to it carry one of
+  // these query keys. The query string passes through to the new page.
+  async redirects() {
+    return ["tab", "category", "q", "page"].map((key) => ({
+      source: "/",
+      has: [{ type: "query" as const, key }],
+      destination: "/leaderboards",
+      permanent: false,
+    }));
+  },
   experimental: {
     // Room for image uploads (block art, avatars) sent through Server Actions.
     serverActions: { bodySizeLimit: "3mb" },
