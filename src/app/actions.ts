@@ -20,6 +20,7 @@ import {
   session,
   setting,
   user,
+  weeklyChallenge,
   type NotificationType,
   type RunStatus,
 } from "@/db/schema";
@@ -33,6 +34,7 @@ import { saveImage } from "@/lib/storage";
 import { toMs } from "@/lib/time";
 import { usernameError } from "@/lib/username";
 import { isHttpUrl } from "@/lib/video";
+import { weekStart } from "@/lib/weekly-challenge";
 
 export type FormState = { error?: string; ok?: boolean } | undefined;
 
@@ -557,7 +559,19 @@ export async function deleteCategory(id: string) {
   refreshSite();
 }
 
-// ---------- Admin: daily challenge ----------
+// ---------- Admin: daily and weekly challenges ----------
+
+/** The id of the item with this name, ignoring case. */
+async function blockIdByName(name: string) {
+  const [found] = await db
+    .select({ id: block.id })
+    .from(block)
+    .where(sql`lower(${block.name}) = ${name.toLowerCase()}`)
+    .limit(1);
+  return found?.id ?? null;
+}
+
+const noSuchItem = (name: string) => `There's no item called “${name}”. Pick one from the list.`;
 
 /** How far ahead admins can plan the daily challenge. */
 const DAILY_MAX_DAYS_AHEAD = 366;
@@ -579,13 +593,8 @@ export async function saveDailyChallenge(_: FormState, formData: FormData): Prom
 
   let blockId: string | null = null;
   if (item) {
-    const [found] = await db
-      .select({ id: block.id })
-      .from(block)
-      .where(sql`lower(${block.name}) = ${item.toLowerCase()}`)
-      .limit(1);
-    if (!found) return { error: `There's no item called “${item}”. Pick one from the list.` };
-    blockId = found.id;
+    blockId = await blockIdByName(item);
+    if (!blockId) return { error: noSuchItem(item) };
   }
 
   await db
@@ -604,6 +613,45 @@ export async function clearDailyChallenge(date: string) {
   await requireAdmin();
   if (!DATE_PATTERN.test(date)) return;
   await db.delete(dailyChallenge).where(eq(dailyChallenge.date, date));
+  refreshSite();
+}
+
+/** How far ahead admins can plan the weekly challenge. */
+const WEEKLY_MAX_WEEKS_AHEAD = 52;
+
+/** A Monday as YYYY-MM-DD: the day a challenge week starts. */
+const isWeekStart = (value: string) => DATE_PATTERN.test(value) && new Date(`${value}T00:00:00Z`).getUTCDay() === 1;
+
+const weeklySchema = z.object({
+  week: z.string().refine(isWeekStart, "Pick a week."),
+  item: z.string().trim().min(1, "Pick an item.").max(200),
+});
+
+export async function saveWeeklyChallenge(_: FormState, formData: FormData): Promise<FormState> {
+  const me = await requireAdmin();
+  const parsed = weeklySchema.safeParse(fields(formData));
+  if (!parsed.success) return { error: firstError(parsed.error) };
+  const { week, item } = parsed.data;
+  // Finished weeks stay as they were, since they record what each bounty was won on.
+  if (week < weekStart()) return { error: "That week has already ended. Pick this week or a later one." };
+  if (week > weekStart(WEEKLY_MAX_WEEKS_AHEAD)) return { error: "You can plan up to a year ahead." };
+
+  const blockId = await blockIdByName(item);
+  if (!blockId) return { error: noSuchItem(item) };
+
+  await db
+    .insert(weeklyChallenge)
+    .values({ week, blockId, updatedBy: me.id })
+    .onConflictDoUpdate({ target: weeklyChallenge.week, set: { blockId, updatedBy: me.id, updatedAt: new Date() } });
+  refreshSite();
+  return { ok: true };
+}
+
+/** Removes a planned week, so it has no challenge or bounty. */
+export async function clearWeeklyChallenge(week: string) {
+  await requireAdmin();
+  if (!isWeekStart(week) || week < weekStart()) return;
+  await db.delete(weeklyChallenge).where(eq(weeklyChallenge.week, week));
   refreshSite();
 }
 
