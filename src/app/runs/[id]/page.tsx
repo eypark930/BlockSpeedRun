@@ -7,6 +7,8 @@ import { Suspense } from "react";
 import { addComment, deleteComment, deleteRun, reportRun, reviewRun, setRunStatus } from "@/app/actions";
 import { ActionForm, ConfirmButton } from "@/components/action-form";
 import { BlockImage } from "@/components/block-image";
+import { CompareCurve, type CurveRunner } from "@/components/compare-curve";
+import { getRunsBetween } from "@/lib/daily-challenge";
 import { getComments, getReportsForRuns, getRun, getRunRank, hasReported } from "@/lib/queries";
 import { playerHref } from "@/lib/player-link";
 import { displayName, getCurrentUser } from "@/lib/session";
@@ -47,11 +49,27 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
   const { run, block, player } = row;
   const isOwner = Boolean(me && run.userId === me.id);
   const isAdmin = me?.role === "admin";
-  const [rank, reports, alreadyReported] = await Promise.all([
+  const [rank, reports, alreadyReported, bests] = await Promise.all([
     getRunRank(run),
     isAdmin ? getReportsForRuns([run.id]).then((m) => m.get(run.id) ?? []) : [],
     me && !isOwner ? hasReported(run.id, me.id) : false,
+    // Everyone's best on this item and seed type, for the curve; only verified runs get one.
+    run.status === "verified" ? getRunsBetween(block.id, run.seedType, 0, Number.MAX_SAFE_INTEGER) : [],
   ]);
+  // This run against every other player's best (the runner's own other runs left out).
+  const runnerKey = (userId: string | null, name: string) => userId ?? `name:${name.toLowerCase()}`;
+  const mine = runnerKey(run.userId, run.playerName);
+  const curveRunners: CurveRunner[] = [
+    ...bests
+      .filter((r) => runnerKey(r.user_id, r.player_name) !== mine)
+      .map((r) => ({
+        runId: r.run_id,
+        timeMs: r.time_ms,
+        name: r.user_id ? displayName({ username: r.username, name: r.user_name }, r.player_name) : r.player_name,
+        you: false,
+      })),
+    { runId: run.id, timeMs: run.timeMs, name: displayName(player, run.playerName), you: true },
+  ];
   const embed = videoEmbed(run.videoUrl, (await headers()).get("host") ?? undefined);
   const seedLabel = run.seedType === "random" ? "Random Seed" : "Set Seed";
   const boardHref = `/blocks/${block.id}${run.seedType === "set" ? "?seed=set" : ""}`;
@@ -167,6 +185,12 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
           )}
         </aside>
       </div>
+
+      {run.status === "verified" && (
+        <section className="panel item-compare" aria-label="How this run compares">
+          <CompareCurve id="run" period="all" runners={curveRunners} signedIn={me !== null} run={{ yours: isOwner }} />
+        </section>
+      )}
 
       {isAdmin && reports.length > 0 && (
         <section className="stack panel" aria-labelledby="reports-heading">
