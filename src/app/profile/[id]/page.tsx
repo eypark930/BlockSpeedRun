@@ -5,8 +5,9 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { toggleFollow } from "@/app/actions";
 import { BlockImage } from "@/components/block-image";
+import { PlayerCurve } from "@/components/player-curve";
 import { RunTime } from "@/components/run-time";
-import { getUserProfile, isFollowing, listConnections, listHiddenRuns } from "@/lib/queries";
+import { getPlayerStandings, getUserProfile, isFollowing, listConnections, listHiddenRuns } from "@/lib/queries";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { formatDate } from "@/lib/time";
 
@@ -38,10 +39,11 @@ async function Profile({ params, searchParams }: PageProps<"/profile/[id]">) {
   if (!profile) notFound();
   const { user, runs, worldRecordRunIds, followers, following } = profile;
   const isMe = me?.id === user.id;
-  const [followingThem, connections, hiddenRuns] = await Promise.all([
+  const [followingThem, connections, hiddenRuns, standings] = await Promise.all([
     me && !isMe ? isFollowing(me.id, user.id) : false,
     tab === "runs" ? [] : listConnections(user.id, tab),
     isMe ? listHiddenRuns(user.id) : [],
+    tab === "runs" && runs.length > 0 ? getPlayerStandings() : [],
   ]);
   const isAdminViewer = me?.role === "admin";
   const name = displayName(user);
@@ -132,6 +134,12 @@ async function Profile({ params, searchParams }: PageProps<"/profile/[id]">) {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {tab === "runs" && runs.length > 0 && (
+        <section className="panel item-compare" aria-label={isMe ? "How you compare" : "How this player compares"}>
+          <PlayerCurve standings={standings} playerKey={user.id} own={isMe} />
         </section>
       )}
 

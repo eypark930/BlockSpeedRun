@@ -745,6 +745,8 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
 .daily-percent { margin: 0; font-size: 1.15rem; font-weight: 700; }
 .daily-percent-value { font-family: var(--mono); font-size: 1.9rem; color: var(--grass-strong); }
 .daily-compare-summary { margin: 0; }
+.daily-compare-ahead { margin: 0; font-weight: 700; color: var(--text-muted); }
+.daily-compare-ahead strong { color: var(--text); }
 .compare-curve { position: relative; padding-top: 1.4rem; }
 .compare-curve svg { display: block; width: 100%; height: 150px; overflow: visible; }
 .compare-curve-area { fill: var(--surface-3); }
