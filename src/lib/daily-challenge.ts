@@ -124,12 +124,10 @@ export type DayRun = {
 };
 
 /**
- * Each player's best run on an item and seed type among the runs submitted on one UTC day,
- * fastest first. This is who the daily challenge's "how you compare" curve counts.
+ * Each player's best run on an item and seed type among the runs submitted from `start` up to
+ * `end` (ms timestamps), fastest first. This is who a "how you compare" curve counts.
  */
-export function getDayRuns(blockId: string, seedType: SeedType, date: string) {
-  const start = Date.parse(`${date}T00:00:00Z`);
-  const end = start + DAY_MS;
+export function getRunsBetween(blockId: string, seedType: SeedType, start: number, end: number) {
   return db.all<DayRun>(sql`
     with best as (
       select r.id, r.time_ms, r.created_at, r.player_name, r.user_id,
@@ -146,4 +144,10 @@ export function getDayRuns(blockId: string, seedType: SeedType, date: string) {
     left join ${user} u on u.id = best.user_id
     where best.n = 1
     order by best.time_ms, best.created_at`);
+}
+
+/** Each player's best run on an item and seed type among the runs submitted on one UTC day. */
+export function getDayRuns(blockId: string, seedType: SeedType, date: string) {
+  const start = Date.parse(`${date}T00:00:00Z`);
+  return getRunsBetween(blockId, seedType, start, start + DAY_MS);
 }
