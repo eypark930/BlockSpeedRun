@@ -560,9 +560,9 @@ export type PlayerStanding = {
  * item and seed type, each player's best verified run beats some share of the other players there
  * (ties count half); a player's score is that share averaged over every board where they have
  * company. Boards with a single player don't count, and players with no such board are left out.
- * With a seed type, only that seed type's leaderboards count.
+ * With a seed type, only that seed type's leaderboards count; with a category, only its items'.
  */
-export function getPlayerStandings(seedType?: SeedType) {
+export function getPlayerStandings(seedType?: SeedType, categoryName?: string) {
   return db.all<PlayerStanding>(sql`
     with best as (
       select r.block_id, r.seed_type,
@@ -570,6 +570,7 @@ export function getPlayerStandings(seedType?: SeedType) {
         max(r.user_id) as user_id, max(r.player_name) as player_name, min(r.time_ms) as t
       from ${run} r
       where r.status = 'verified' ${seedType ? sql`and r.seed_type = ${seedType}` : sql``}
+        ${categoryName ? sql`and r.block_id in (select b.id from ${block} b where b.category = ${categoryName})` : sql``}
       group by r.block_id, r.seed_type, player_key
     ),
     placed as (

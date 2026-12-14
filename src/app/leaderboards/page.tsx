@@ -4,9 +4,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ItemTile } from "@/components/item-tile";
 import { Pager } from "@/components/pager";
+import { PlayerCurve } from "@/components/player-curve";
 import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
 import type { SeedType } from "@/db/schema";
-import { getSiteStats, listBlocksPage, listCategories } from "@/lib/queries";
+import { getPlayerStandings, getSiteStats, listBlocksPage, listCategories } from "@/lib/queries";
+import { getCurrentUser } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: "Leaderboards",
@@ -41,10 +43,13 @@ async function ItemBrowser({ searchParams }: Pick<PageProps<"/leaderboards">, "s
   const seedType = parseSeedType(sp.seed);
   const requestedPage = Number(param(sp.page)) || 1;
 
-  const [stats, categories, result] = await Promise.all([
+  const [stats, categories, result, standings, me] = await Promise.all([
     getSiteStats(),
     listCategories(),
     listBlocksPage({ q: q || undefined, category: category || undefined, seedType, page: requestedPage, pageSize: PAGE_SIZE }),
+    // The curve follows the seed tab and category, and isn't shown with search results.
+    q ? [] : getPlayerStandings(seedType, category || undefined),
+    getCurrentUser(),
   ]);
   const { items, total, page, pages } = result;
 
@@ -100,6 +105,19 @@ async function ItemBrowser({ searchParams }: Pick<PageProps<"/leaderboards">, "s
           ))}
         </nav>
       </div>
+
+      {standings.length > 0 && (
+        <section className="panel item-compare" aria-label="How you compare">
+          <PlayerCurve
+            standings={standings}
+            for={{
+              kind: "board",
+              viewerId: me?.id ?? null,
+              scope: `${category ? `in ${category} ` : ""}on ${seedType === "set" ? "Set Seed" : "Random Seed"}`,
+            }}
+          />
+        </section>
+      )}
 
       {items.length === 0 ? (
         <div className="panel stack-sm">
