@@ -40,7 +40,7 @@ function hash(text: string) {
   return h >>> 0;
 }
 
-const itemColumns = { id: block.id, name: block.name, imageUrl: block.imageUrl };
+export const itemColumns = { id: block.id, name: block.name, imageUrl: block.imageUrl };
 
 /** The item a random day gets. Stays the same unless items are added or removed. */
 export async function randomItemFor(date: string): Promise<DailyItem | null> {
@@ -81,8 +81,12 @@ export async function getDailyChallenge(date = utcDate()): Promise<DailyChalleng
   return item ? { date, item, seedType: planned?.seedType ?? "random", scheduled: false } : null;
 }
 
-/** The three fastest players on an item and seed type (each player's best run only). */
-export function getTopThree(blockId: string, seedType: SeedType) {
+/**
+ * The three fastest players on an item and seed type (each player's best run only).
+ * `submittedBefore` (ms timestamp) leaves out runs sent in from then on.
+ */
+export function getTopThree(blockId: string, seedType: SeedType, submittedBefore?: number) {
+  const inTime = submittedBefore ? sql`and r.created_at < ${submittedBefore}` : sql``;
   return db.all<{
     run_id: string;
     time_ms: number;
@@ -90,17 +94,19 @@ export function getTopThree(blockId: string, seedType: SeedType) {
     user_id: string | null;
     username: string | null;
     user_name: string | null;
+    edited_at: number | null;
   }>(sql`
     with best as (
-      select r.id, r.time_ms, r.created_at, r.player_name, r.user_id,
+      select r.id, r.time_ms, r.created_at, r.edited_at, r.player_name, r.user_id,
         row_number() over (
           partition by coalesce(r.user_id, 'name:' || lower(r.player_name))
           order by r.time_ms, r.created_at
         ) as n
       from ${run} r
-      where r.block_id = ${blockId} and r.seed_type = ${seedType} and r.status = 'verified'
+      where r.block_id = ${blockId} and r.seed_type = ${seedType} and r.status = 'verified' ${inTime}
     )
-    select best.id as run_id, best.time_ms, best.player_name, u.id as user_id, u.username, u.name as user_name
+    select best.id as run_id, best.time_ms, best.player_name, best.edited_at,
+      u.id as user_id, u.username, u.name as user_name
     from best
     left join ${user} u on u.id = best.user_id
     where best.n = 1
