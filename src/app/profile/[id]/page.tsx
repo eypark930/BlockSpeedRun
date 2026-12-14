@@ -139,7 +139,7 @@ async function Profile({ params, searchParams }: PageProps<"/profile/[id]">) {
 
       {tab === "runs" && runs.length > 0 && (
         <section className="panel item-compare" aria-label={isMe ? "How you compare" : "How this player compares"}>
-          <PlayerCurve standings={standings} playerKey={user.id} own={isMe} />
+          <PlayerCurve standings={standings} for={{ kind: "profile", playerKey: user.id, own: isMe }} />
         </section>
       )}
 
