@@ -3,8 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BlockImage } from "@/components/block-image";
+import { PlayerCurve } from "@/components/player-curve";
 import { RunTime } from "@/components/run-time";
-import { getNamedPlayerProfile } from "@/lib/queries";
+import { getNamedPlayerProfile, getPlayerStandings } from "@/lib/queries";
 import { formatDate } from "@/lib/time";
 
 /** A player known only by the name on their runs: imported runs and runs without an account. */
@@ -36,7 +37,7 @@ export default function NamedPlayerPage(props: PageProps<"/players/[name]">) {
 }
 
 async function NamedPlayer({ params }: Pick<PageProps<"/players/[name]">, "params">) {
-  const profile = await getNamedPlayerProfile(decodeName((await params).name));
+  const [profile, standings] = await Promise.all([getNamedPlayerProfile(decodeName((await params).name)), getPlayerStandings()]);
   if (!profile) notFound();
   const { name, runs, worldRecordRunIds } = profile;
 
@@ -63,6 +64,10 @@ async function NamedPlayer({ params }: Pick<PageProps<"/players/[name]">, "param
         <div><dt>Runs</dt><dd>{runs.length}</dd></div>
         <div><dt>Items</dt><dd>{new Set(runs.map((r) => r.block.id)).size}</dd></div>
       </dl>
+
+      <section className="panel item-compare" aria-label="How this player compares">
+        <PlayerCurve standings={standings} playerKey={`name:${name.toLowerCase()}`} own={false} />
+      </section>
 
       <section className="stack" aria-labelledby="bests-heading">
         <h2 id="bests-heading">Personal bests</h2>

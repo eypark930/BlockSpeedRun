@@ -5,7 +5,7 @@ import { formatTime } from "@/lib/time";
  * A "how you compare" curve: for a challenge's day or week, or for all of an item's runs. It is
  * drawn from the real times of those runners (each player's best), smoothed into a bell, with
  * slower times on the left and faster on the right. The runners you beat are shaded, and the
- * headline gives their share.
+ * headline gives their share. BellCurve, the chart itself, also draws profiles' player curves.
  */
 
 export type CurvePeriod = "day" | "week" | "all";
@@ -29,14 +29,23 @@ const BASE = 132;
 const TOP = 10;
 const SAMPLES = 160;
 
-/** A smoothed density of log times (slow times spread out, so log keeps the bell readable). */
-function density(times: number[]) {
-  const xs = times.map((t) => Math.log(Math.max(t, 1)));
+/**
+ * How a curve reads its values. Times: lower is better and log-scaled, since slow times spread
+ * out. Profile scores: higher is better, on a plain scale. `minSpread` is the least smoothing, so a
+ * few close values still make one smooth hill.
+ */
+export type CurveScale = { lowerIsBetter: boolean; log: boolean; minSpread: number };
+const TIME_SCALE: CurveScale = { lowerIsBetter: true, log: true, minSpread: 0.18 };
+
+/** A smoothed density of the values, laid out with worse on the left and better on the right. */
+function density(values: number[], scale: CurveScale) {
+  const tf = (v: number) => (scale.log ? Math.log(Math.max(v, 1)) : v);
+  const xs = values.map(tf);
   const n = xs.length;
   const mean = xs.reduce((a, b) => a + b, 0) / n;
   const sd = Math.sqrt(xs.reduce((a, b) => a + (b - mean) ** 2, 0) / n);
-  // Silverman's rule, with a floor so a few close runs still make one smooth hill.
-  const h = Math.max(n > 1 ? 1.06 * sd * n ** -0.2 : 0, 0.18);
+  // Silverman's rule, with a floor.
+  const h = Math.max(n > 1 ? 1.06 * sd * n ** -0.2 : 0, scale.minSpread);
   const lo = Math.min(...xs) - 3 * h;
   const hi = Math.max(...xs) + 3 * h;
   const ys = Array.from({ length: SAMPLES + 1 }, (_, i) => {
@@ -44,10 +53,10 @@ function density(times: number[]) {
     return xs.reduce((sum, xi) => sum + Math.exp(-0.5 * ((x - xi) / h) ** 2), 0);
   });
   const peak = Math.max(...ys);
-  // Slower on the left: screen x runs from the slowest log time down to the fastest.
-  const toX = (timeMs: number) => ((hi - Math.log(Math.max(timeMs, 1))) / (hi - lo)) * W;
-  const points = ys.map((y, i) => [W - (W * i) / SAMPLES, BASE - (y / peak) * (BASE - TOP)] as const);
-  return { points: points.reverse(), toX };
+  const side = (f: number) => (scale.lowerIsBetter ? 1 - f : f) * W;
+  const toX = (v: number) => side((tf(v) - lo) / (hi - lo));
+  const points = ys.map((y, i) => [side(i / SAMPLES), BASE - (y / peak) * (BASE - TOP)] as const);
+  return { points: scale.lowerIsBetter ? points.reverse() : points, toX };
 }
 
 const fmt = (n: number) => n.toFixed(1);
@@ -115,40 +124,61 @@ export function CompareCurve({
         <p className="daily-percent">{headline}</p>
         {summary && <p className="faint daily-compare-summary">{summary}{you && <> · {tag.toLowerCase()} {formatTime(you.timeMs)}</>}</p>}
       </div>
-      {runners.length > 0 && <Curve id={id} runners={runners} you={you} beaten={beaten} runs={runs} tag={tag} beats={beats} />}
+      {runners.length > 0 && (
+        <BellCurve
+          id={id}
+          scale={TIME_SCALE}
+          tag={tag}
+          label={
+            you && beaten !== null
+              ? `${runs} on a curve from slower to faster. ${beats} ${beaten}% of the other runners.`
+              : `${runs} on a curve from slower to faster, ${runners.length} ${runners.length === 1 ? "runner" : "runners"}.`
+          }
+          marks={runners.map((r) => ({
+            key: r.runId,
+            value: r.timeMs,
+            title: `${r.you ? tag : r.name} · ${formatTime(r.timeMs)}`,
+            marked: r.you,
+          }))}
+        />
+      )}
     </div>
   );
 }
 
-function Curve({
+/** One mark on a curve: a runner's time or a player's score. `title` shows on hover. */
+export type CurveMark = { key: string; value: number; title: string; marked: boolean };
+
+/**
+ * The bell itself: a smoothed density of the marks, a tick per mark, and, when one is `marked`,
+ * a dashed line there tagged `tag`, with everything worse than it shaded.
+ */
+export function BellCurve({
   id,
-  runners,
-  you,
-  beaten,
-  runs,
+  marks,
+  scale,
   tag,
-  beats,
+  label,
+  worse = "Slower",
+  better = "Faster",
 }: {
   id: string;
-  runners: CurveRunner[];
-  you: CurveRunner | null;
-  beaten: number | null;
-  runs: string;
+  marks: CurveMark[];
+  scale: CurveScale;
   tag: string;
-  beats: string;
+  label: string;
+  worse?: string;
+  better?: string;
 }) {
   const clipId = `compare-curve-beaten-${id}`;
-  const { points, toX } = density(runners.map((r) => r.timeMs));
+  const { points, toX } = density(marks.map((m) => m.value), scale);
   const line = points.map(([x, y], i) => `${i ? "L" : "M"}${fmt(x)},${fmt(y)}`).join("");
   const area = `${line}L${W},${BASE}L0,${BASE}Z`;
-  const youX = you ? toX(you.timeMs) : null;
-  const label =
-    you && beaten !== null
-      ? `${runs} on a curve from slower to faster. ${beats} ${beaten}% of the other runners.`
-      : `${runs} on a curve from slower to faster, ${runners.length} ${runners.length === 1 ? "runner" : "runners"}.`;
+  const marked = marks.find((m) => m.marked) ?? null;
+  const youX = marked ? toX(marked.value) : null;
   return (
     <div className="compare-curve">
-      {you && youX !== null && (
+      {youX !== null && (
         <span className="compare-curve-you" style={{ left: `${Math.min(92, Math.max(8, youX / 10))}%` }}>
           {tag}
         </span>
@@ -165,11 +195,11 @@ function Curve({
         {youX !== null && <path d={area} className="compare-curve-beaten" clipPath={`url(#${clipId})`} />}
         <path d={line} className="compare-curve-line" vectorEffect="non-scaling-stroke" />
         <line x1="0" x2={W} y1={BASE} y2={BASE} className="compare-curve-base" vectorEffect="non-scaling-stroke" />
-        {runners.map((r) => {
-          const x = fmt(toX(r.timeMs));
+        {marks.map((m) => {
+          const x = fmt(toX(m.value));
           return (
-            <g key={r.runId} className={r.you ? "compare-curve-tick is-you" : "compare-curve-tick"}>
-              <title>{`${r.you ? tag : r.name} · ${formatTime(r.timeMs)}`}</title>
+            <g key={m.key} className={m.marked ? "compare-curve-tick is-you" : "compare-curve-tick"}>
+              <title>{m.title}</title>
               <line x1={x} x2={x} y1={BASE + 4} y2={H} vectorEffect="non-scaling-stroke" />
               <line x1={x} x2={x} y1={BASE - 20} y2={H} className="compare-curve-hit" vectorEffect="non-scaling-stroke" />
             </g>
@@ -180,8 +210,8 @@ function Curve({
         )}
       </svg>
       <div className="compare-curve-axis" aria-hidden>
-        <span>← Slower</span>
-        <span>Faster →</span>
+        <span>← {worse}</span>
+        <span>{better} →</span>
       </div>
     </div>
   );
