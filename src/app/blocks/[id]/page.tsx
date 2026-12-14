@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { submitRun } from "@/app/actions";
 import { RunForm } from "@/components/run-form";
 import { BlockImage } from "@/components/block-image";
+import { CompareCurve } from "@/components/compare-curve";
 import { RunTime } from "@/components/run-time";
 import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
 import { getBlock, getBlockLeaderboard, getBlockWorldRecords } from "@/lib/queries";
@@ -47,6 +48,22 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
   if (!b) notFound();
   const wr = records[seedType];
   const seedLabel = seedType === "random" ? "Random Seed" : "Set Seed";
+  // Each player's best run, for the "how you compare" curve. The leaderboard is fastest first,
+  // so a player's first run in it is their best (players without an account go by their name).
+  const seen = new Set<string>();
+  const runners = runs.flatMap(({ run, player }) => {
+    const key = run.userId ?? `name:${run.playerName.toLowerCase()}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [
+      {
+        runId: run.id,
+        timeMs: run.timeMs,
+        name: player ? displayName(player) : run.playerName,
+        you: me !== null && run.userId === me.id,
+      },
+    ];
+  });
 
   return (
     <div className="stack-lg">
@@ -108,6 +125,12 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
           </p>
           <RunForm action={submitRun} blockId={b.id} seedType={seedType} submitLabel="Submit run" />
         </details>
+      )}
+
+      {runners.length > 0 && (
+        <section className="panel item-compare" aria-label={`How you compare on ${seedLabel}`}>
+          <CompareCurve id="item" period="all" runners={runners} signedIn={me !== null} />
+        </section>
       )}
 
       <section className="stack" aria-labelledby="board-heading">

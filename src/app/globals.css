@@ -740,6 +740,8 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
 @media (prefers-reduced-motion: reduce) { .daily-icon:hover { translate: none; } }
 /* "How you compare today": the share of today's runners you beat, over a curve of their times. */
 .daily-compare { display: grid; gap: 0.75rem; padding-top: 1.25rem; border-top: 2px solid var(--border); }
+/* On an item page the curve sits in its own panel, so it needs no rule above it. */
+.item-compare .daily-compare { padding-top: 0; border-top: 0; }
 .daily-percent { margin: 0; font-size: 1.15rem; font-weight: 700; }
 .daily-percent-value { font-family: var(--mono); font-size: 1.9rem; color: var(--grass-strong); }
 .daily-compare-summary { margin: 0; }

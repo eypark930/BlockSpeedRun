@@ -2,17 +2,22 @@ import Link from "next/link";
 import { formatTime } from "@/lib/time";
 
 /*
- * A challenge's "how you compare" curve, for a day or a week. It is drawn from the real times of
- * that period's runners (each player's best), smoothed into a bell, with slower times on the left
- * and faster on the right. The runners you beat are shaded, and the headline gives their share.
+ * A "how you compare" curve: for a challenge's day or week, or for all of an item's runs. It is
+ * drawn from the real times of those runners (each player's best), smoothed into a bell, with
+ * slower times on the left and faster on the right. The runners you beat are shaded, and the
+ * headline gives their share.
  */
 
-export type CurvePeriod = "day" | "week";
+export type CurvePeriod = "day" | "week" | "all";
 
-/** "today" / "today's" and "this week" / "this week's". */
-const WORDS: Record<CurvePeriod, { when: string; whose: string }> = {
-  day: { when: "today", whose: "today\u2019s" },
-  week: { when: "this week", whose: "this week\u2019s" },
+/**
+ * The period in the curve's sentences. `when` and `whose` start or end with a space, so the
+ * all-time curve can leave them out: "No runs yet today." / "No runs yet."
+ */
+const WORDS: Record<CurvePeriod, { when: string; whose: string; runs: string }> = {
+  day: { when: " today", whose: "today\u2019s ", runs: "Today\u2019s runs" },
+  week: { when: " this week", whose: "this week\u2019s ", runs: "This week\u2019s runs" },
+  all: { when: "", whose: "", runs: "All runs" },
 };
 
 export type CurveRunner = { runId: string; timeMs: number; name: string; you: boolean };
@@ -59,7 +64,7 @@ export function CompareCurve({
   signedIn: boolean;
   period: CurvePeriod;
 }) {
-  const { when, whose } = WORDS[period];
+  const { when, whose, runs } = WORDS[period];
   const you = runners.find((r) => r.you) ?? null;
   const others = runners.filter((r) => !r.you);
   const sorted = runners.map((r) => r.timeMs).sort((a, b) => a - b);
@@ -68,24 +73,24 @@ export function CompareCurve({
   let headline: React.ReactNode;
   let beaten: number | null = null;
   if (runners.length === 0) {
-    headline = <>No runs yet {when}. Be the first to set the curve.</>;
+    headline = <>No runs yet{when}. Be the first to set the curve.</>;
   } else if (you && others.length === 0) {
-    headline = <>You&rsquo;re the only runner {when} so far.</>;
+    headline = <>You&rsquo;re the only runner{when} so far.</>;
   } else if (you) {
     const slower = others.filter((r) => r.timeMs > you.timeMs).length;
     const ties = others.filter((r) => r.timeMs === you.timeMs).length;
     beaten = Math.floor(((slower + ties / 2) / others.length) * 100);
     headline = (
       <>
-        You beat <strong className="daily-percent-value">{beaten}%</strong> of {whose} runners
+        You beat <strong className="daily-percent-value">{beaten}%</strong> of {whose}runners
       </>
     );
   } else if (signedIn) {
-    headline = <>Submit a run {when} to see how many runners you beat.</>;
+    headline = <>Submit a run{when} to see how many runners you beat.</>;
   } else {
     headline = (
       <>
-        <Link href="/login">Log in</Link> and submit a run {when} to see how many runners you beat.
+        <Link href="/login">Log in</Link> and submit a run{when} to see how many runners you beat.
       </>
     );
   }
@@ -93,16 +98,16 @@ export function CompareCurve({
   const summary =
     runners.length === 0
       ? null
-      : `${runners.length} ${runners.length === 1 ? "runner" : "runners"} ${when} · fastest ${formatTime(sorted[0])} · median ${formatTime(median)}`;
+      : `${runners.length} ${runners.length === 1 ? "runner" : "runners"}${when} · fastest ${formatTime(sorted[0])} · median ${formatTime(median)}`;
 
   return (
     <div className="daily-compare">
       <div className="stack-sm">
-        <h3 className="daily-top-title">How you compare {when}</h3>
+        <h3 className="daily-top-title">How you compare{when}</h3>
         <p className="daily-percent">{headline}</p>
         {summary && <p className="faint daily-compare-summary">{summary}{you && <> · you {formatTime(you.timeMs)}</>}</p>}
       </div>
-      {runners.length > 0 && <Curve id={id} runners={runners} you={you} beaten={beaten} whose={whose} />}
+      {runners.length > 0 && <Curve id={id} runners={runners} you={you} beaten={beaten} runs={runs} />}
     </div>
   );
 }
@@ -112,16 +117,15 @@ function Curve({
   runners,
   you,
   beaten,
-  whose,
+  runs,
 }: {
   id: string;
   runners: CurveRunner[];
   you: CurveRunner | null;
   beaten: number | null;
-  whose: string;
+  runs: string;
 }) {
   const clipId = `compare-curve-beaten-${id}`;
-  const runs = `${whose.charAt(0).toUpperCase()}${whose.slice(1)} runs`;
   const { points, toX } = density(runners.map((r) => r.timeMs));
   const line = points.map(([x, y], i) => `${i ? "L" : "M"}${fmt(x)},${fmt(y)}`).join("");
   const area = `${line}L${W},${BASE}L0,${BASE}Z`;
