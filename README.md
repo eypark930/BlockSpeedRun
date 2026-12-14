@@ -37,6 +37,7 @@ npm run make-admin -- you@example.com
 | `npm run deploy` | Build the Cloudflare Worker and deploy it from your computer. Normally not needed: merging to `main` deploys (see [Deploying](#deploying)) |
 | `npm run db:generate` | Write a migration after changing `src/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations |
+| `npm run db:migrate:deploy` | Apply migrations to the database at `DATABASE_URL`, failing if it isn't set. Cloudflare runs it before each deploy (see [Deploying](#deploying)) |
 | `npm run db:studio` | Browse the database |
 | `npm run db:seed` | Seed categories, every obtainable item in `scripts/catalog.json` (Minecraft 26.4) and settings (safe to re-run) |
 | `npm run db:seed -- --demo` | Also add fake `demo_…` players and runs, for local design work only |
@@ -163,12 +164,15 @@ The site runs as a Cloudflare Worker named `blockspeedrun`, built by [`@opennext
 The connection lives in the Worker's **Settings → Builds**:
 - Git repository: `eypark930/BlockSpeedRun`, production branch `main`
 - Build command: `npx opennextjs-cloudflare build`
-- Deploy command: `npx opennextjs-cloudflare deploy`
+- Deploy command: `npm run db:migrate:deploy && npx opennextjs-cloudflare deploy`
+- Build secrets `DATABASE_URL` and `DATABASE_AUTH_TOKEN`: the production database, for the migration step. Build secrets are separate from the Worker's own secrets, so set them here too. Use a token with read and write access that doesn't expire; once it does, deploys fail until it's replaced
 - Build variable `NEXT_PUBLIC_DISCORD_INVITE_URL`: the Discord invite shown in the header and the BETA note. It's written into the page at build time, so it can't be a Worker secret, and changing it only takes effect after a new build (push to `main`, or **Retry build** on the latest one under **Deployments**).
 
 Don't run `npm run deploy` as well: the next push to `main` replaces whatever it deployed anyway. It's only for when Workers Builds is down, and then only after every secret above is set. Building on your own computer is worse for two reasons. OpenNext warns that it isn't fully supported on Windows. And the build copies the values in your local `.env` into the Worker as defaults for any variable that isn't set as a secret, which would upload your development secrets.
 
-Deploys don't run migrations. Before merging a change that adds one, run `npm run db:migrate` with `DATABASE_URL` and `DATABASE_AUTH_TOKEN` pointing at the production database.
+**Migrations run as part of the deploy**, after a successful build and before the new code goes live, so merging is all it takes. If one fails, nothing is deployed and the site keeps running the old code. The old code also runs against the new schema for a moment, so a migration must not remove or rename anything it still uses: add first, and remove in a later change.
+
+`npm run deploy` doesn't run them. If you have to use it, run `npm run db:migrate` first with `DATABASE_URL` and `DATABASE_AUTH_TOKEN` pointing at the production database.
 
 ### Trying the Worker locally
 
