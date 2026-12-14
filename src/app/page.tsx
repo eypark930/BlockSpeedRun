@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronRight, Search, Trophy } from "lucide-react";
+import { CalendarDays, ChevronRight, Coins, Search, Trophy } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BiomePanorama } from "@/components/biome-panorama";
@@ -9,11 +9,19 @@ import { PlayerChip, PlayerPodium, rankPlayers } from "@/components/player-ranks
 import { RunTime } from "@/components/run-time";
 import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
 import type { SeedType } from "@/db/schema";
-import { formatDay, getDailyChallenge, getTopThree } from "@/lib/daily-challenge";
+import { formatDay, getDailyChallenge, getTopThree, type DailyItem } from "@/lib/daily-challenge";
 import { playerHref } from "@/lib/player-link";
 import { getPlayerLeaderboard, getPopularRecords, getSiteStats, listBlocksPage } from "@/lib/queries";
 import { displayName } from "@/lib/session";
 import { formatTime } from "@/lib/time";
+import {
+  WEEKLY_BOUNTY,
+  WEEKLY_SEED_TYPE,
+  getWeeklyChallenge,
+  getWeeklyTopThree,
+  timeLeft,
+  weekStart,
+} from "@/lib/weekly-challenge";
 
 const PODIUM_SIZE = 3;
 /** The home page shows the top ten: ten items, and ten players. */
@@ -25,6 +33,9 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
       <BiomePanorama overlay={<MigrationNotice />}>
         <h1>Minecraft Item Speedruns</h1>
         <p>Race to obtain any Minecraft block or item. Submit your times, compete on leaderboards, and become the fastest.</p>
+        <Suspense>
+          <BountyLink />
+        </Suspense>
         <div className="hero-seed">
           <Suspense>
             <SeedToggle searchParams={searchParams} />
@@ -38,6 +49,16 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
         <TopPlayers />
       </Suspense>
     </div>
+  );
+}
+
+/** Points to this week's bounty, when there is one. */
+async function BountyLink() {
+  if (!(await getWeeklyChallenge())) return null;
+  return (
+    <a className="btn hero-bounty" href="#weekly">
+      <Coins aria-hidden size={18} /> {WEEKLY_BOUNTY} weekly bounty <ChevronRight aria-hidden size={16} />
+    </a>
   );
 }
 
@@ -109,6 +130,9 @@ async function Popular({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
         </>
       )}
       <Suspense fallback={null}>
+        <WeeklyChallenge />
+      </Suspense>
+      <Suspense fallback={null}>
         <DailyChallenge />
       </Suspense>
     </div>
@@ -156,17 +180,107 @@ async function Podium({ items, seedType, blockHref }: { items: Items; seedType: 
   );
 }
 
+type TopRuns = Awaited<ReturnType<typeof getTopThree>>;
+
 /**
- * Today's challenge: an item an admin planned for today, or a random one. Links to the item's
- * leaderboard and always shows three places, open ones included, so there's something to chase.
+ * A challenge's three places, open ones included, so there's something to chase.
+ * `leader` marks first place, e.g. as the world record.
  */
+function TopPlaces({ top, leader }: { top: TopRuns; leader: "wr" | "bounty" }) {
+  const places = [0, 1, 2].map((i) => top[i] ?? null);
+  return (
+    <ol className="rows board daily-top">
+      {places.map((r, i) =>
+        r ? (
+          <li key={r.run_id} className="rank-row no-slot">
+            <span className="rank">{i === 0 ? <Trophy aria-label="1st" size={16} /> : i + 1}</span>
+            <Link className="player" href={playerHref(r.user_id, r.player_name)}>
+              {r.user_id ? displayName({ username: r.username, name: r.user_name }, r.player_name) : r.player_name}
+            </Link>
+            <Link href={`/runs/${r.run_id}`} className="row-link" aria-label={`${formatTime(r.time_ms)}, view run`}>
+              <span className="row">
+                {i === 0 && leader === "bounty" && <span className="badge badge-gold">{WEEKLY_BOUNTY}</span>}
+                <RunTime ms={r.time_ms} wr={i === 0 && leader === "wr"} />
+              </span>
+            </Link>
+          </li>
+        ) : (
+          <li key={`open-${i}`} className="rank-row no-slot is-open">
+            <span className="rank">{i + 1}</span>
+            <span className="faint">{top.length === 0 && i === 0 ? "Open. Be the first!" : "Open"}</span>
+            <span className="time" aria-hidden>--</span>
+          </li>
+        ),
+      )}
+    </ol>
+  );
+}
+
+/** Links a challenge's item to its leaderboard. */
+function ChallengeItem({ item, seedType, linkLabel }: { item: DailyItem; seedType: SeedType; linkLabel: string }) {
+  return (
+    <Link className="daily-item" href={`/blocks/${item.id}${seedType === "set" ? "?seed=set" : ""}`}>
+      <BlockImage src={item.imageUrl} name={item.name} size="lg" />
+      <span className="stack-sm">
+        <h3>Obtain {item.name}</h3>
+        <span className="muted">{seedType === "set" ? "Set Seed" : "Random Seed"}</span>
+        <span className="daily-go">{linkLabel} <ChevronRight aria-hidden size={15} /></span>
+      </span>
+    </Link>
+  );
+}
+
+function SubmitChallengeRun({ itemId, seedType }: { itemId: string; seedType: SeedType }) {
+  return (
+    <Link
+      className="btn btn-primary"
+      style={{ justifySelf: "start" }}
+      href={`/submit?item=${itemId}${seedType === "set" ? "&seed=set" : ""}`}
+    >
+      Submit a run
+    </Link>
+  );
+}
+
+/** This week's challenge and its bounty. Shows only in weeks an admin has scheduled. */
+async function WeeklyChallenge() {
+  const challenge = await getWeeklyChallenge();
+  if (!challenge) return null;
+  const { item, week } = challenge;
+  const seedType = WEEKLY_SEED_TYPE;
+  const top = await getWeeklyTopThree(week, item.id);
+  return (
+    <section id="weekly" className="daily weekly" aria-labelledby="weekly-title">
+      <div className="row wrap spread">
+        <h2 id="weekly-title" className="row"><Coins aria-hidden /> Weekly challenge</h2>
+        <span className="faint">Week of {formatDay(week)} · ends {formatDay(weekStart(1))} at 00:00 UTC</span>
+      </div>
+      <div className="weekly-bounty">
+        <p className="weekly-prize"><strong>{WEEKLY_BOUNTY} bounty</strong> for the fastest time</p>
+        <p className="weekly-left"><span className="time">{timeLeft(week)}</span> left</p>
+        <p className="faint">
+          Goes to whoever holds the fastest verified Random Seed run on this item when the week ends. Runs from
+          before this week count too, and a tie goes to whoever submitted first.
+        </p>
+      </div>
+      <div className="daily-body">
+        <ChallengeItem item={item} seedType={seedType} linkLabel="View leaderboard" />
+        <div className="stack-sm">
+          <h3 className="daily-top-title">Fastest runs</h3>
+          <TopPlaces top={top} leader="bounty" />
+          <SubmitChallengeRun itemId={item.id} seedType={seedType} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Today's challenge: an item an admin planned for today, or a random one. */
 async function DailyChallenge() {
   const challenge = await getDailyChallenge();
   if (!challenge) return null;
   const { item, seedType, date } = challenge;
   const top = await getTopThree(item.id, seedType);
-  const seedQuery = seedType === "set" ? "seed=set" : "";
-  const places = [0, 1, 2].map((i) => top[i] ?? null);
   return (
     <section className="daily" aria-labelledby="daily-title">
       <div className="row wrap spread">
@@ -174,40 +288,11 @@ async function DailyChallenge() {
         <span className="faint">{formatDay(date)} · a new item every day at 00:00 UTC</span>
       </div>
       <div className="daily-body">
-        <Link className="daily-item" href={`/blocks/${item.id}${seedQuery ? `?${seedQuery}` : ""}`}>
-          <BlockImage src={item.imageUrl} name={item.name} size="lg" />
-          <span className="stack-sm">
-            <h3>Obtain {item.name}</h3>
-            <span className="muted">{seedType === "set" ? "Set Seed" : "Random Seed"}</span>
-            <span className="daily-go">View leaderboard <ChevronRight aria-hidden size={15} /></span>
-          </span>
-        </Link>
+        <ChallengeItem item={item} seedType={seedType} linkLabel="View leaderboard" />
         <div className="stack-sm">
           <h3 className="daily-top-title">Current top 3</h3>
-          <ol className="rows board daily-top">
-            {places.map((r, i) =>
-              r ? (
-                <li key={r.run_id} className="rank-row no-slot">
-                  <span className="rank">{i === 0 ? <Trophy aria-label="1st" size={16} /> : i + 1}</span>
-                  <Link className="player" href={playerHref(r.user_id, r.player_name)}>
-                    {r.user_id ? displayName({ username: r.username, name: r.user_name }, r.player_name) : r.player_name}
-                  </Link>
-                  <Link href={`/runs/${r.run_id}`} className="row-link" aria-label={`${formatTime(r.time_ms)}, view run`}>
-                    <RunTime ms={r.time_ms} wr={i === 0} />
-                  </Link>
-                </li>
-              ) : (
-                <li key={`open-${i}`} className="rank-row no-slot is-open">
-                  <span className="rank">{i + 1}</span>
-                  <span className="faint">{top.length === 0 && i === 0 ? "Open. Be the first!" : "Open"}</span>
-                  <span className="time" aria-hidden>--</span>
-                </li>
-              ),
-            )}
-          </ol>
-          <Link className="btn btn-primary" style={{ justifySelf: "start" }} href={`/submit?item=${item.id}${seedQuery ? `&${seedQuery}` : ""}`}>
-            Submit a run
-          </Link>
+          <TopPlaces top={top} leader="wr" />
+          <SubmitChallengeRun itemId={item.id} seedType={seedType} />
         </div>
       </div>
     </section>

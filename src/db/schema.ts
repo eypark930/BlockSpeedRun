@@ -194,3 +194,15 @@ export const dailyChallenge = sqliteTable("daily_challenge", {
     .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
     .notNull(),
 });
+
+// The home page's weekly challenge, with a bounty for the fastest run submitted that week.
+// `week` is the Monday (YYYY-MM-DD, UTC) it starts on. Admins plan weeks ahead; a week without a
+// row, or whose item has been deleted, has no challenge and no bounty.
+export const weeklyChallenge = sqliteTable("weekly_challenge", {
+  week: text("week").primaryKey(),
+  blockId: text("block_id").references(() => block.id, { onDelete: "set null" }),
+  updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+    .default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+    .notNull(),
+});
