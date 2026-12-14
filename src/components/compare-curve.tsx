@@ -52,19 +52,27 @@ function density(times: number[]) {
 
 const fmt = (n: number) => n.toFixed(1);
 
-/** `id` keeps each curve's shading separate when a page has more than one. */
+/**
+ * `id` keeps each curve's shading separate when a page has more than one. The runner marked `you`
+ * is the signed-in viewer, unless `run` is set: then it's the run the page shows ("This run beats
+ * N%", or "Your run" when it's the viewer's own).
+ */
 export function CompareCurve({
   id,
   runners,
   signedIn,
   period,
+  run,
 }: {
   id: string;
   runners: CurveRunner[];
   signedIn: boolean;
   period: CurvePeriod;
+  run?: { yours: boolean };
 }) {
   const { when, whose, runs } = WORDS[period];
+  const tag = run ? "This run" : "You";
+  const beats = run ? (run.yours ? "Your run beats" : "This run beats") : "You beat";
   const you = runners.find((r) => r.you) ?? null;
   const others = runners.filter((r) => !r.you);
   const sorted = runners.map((r) => r.timeMs).sort((a, b) => a - b);
@@ -75,14 +83,14 @@ export function CompareCurve({
   if (runners.length === 0) {
     headline = <>No runs yet{when}. Be the first to set the curve.</>;
   } else if (you && others.length === 0) {
-    headline = <>You&rsquo;re the only runner{when} so far.</>;
+    headline = run ? <>No one else has a run here yet.</> : <>You&rsquo;re the only runner{when} so far.</>;
   } else if (you) {
     const slower = others.filter((r) => r.timeMs > you.timeMs).length;
     const ties = others.filter((r) => r.timeMs === you.timeMs).length;
     beaten = Math.floor(((slower + ties / 2) / others.length) * 100);
     headline = (
       <>
-        You beat <strong className="daily-percent-value">{beaten}%</strong> of {whose}runners
+        {beats} <strong className="daily-percent-value">{beaten}%</strong> of {whose}runners
       </>
     );
   } else if (signedIn) {
@@ -103,11 +111,11 @@ export function CompareCurve({
   return (
     <div className="daily-compare">
       <div className="stack-sm">
-        <h3 className="daily-top-title">How you compare{when}</h3>
+        <h3 className="daily-top-title">{run ? "How this run compares" : `How you compare${when}`}</h3>
         <p className="daily-percent">{headline}</p>
-        {summary && <p className="faint daily-compare-summary">{summary}{you && <> · you {formatTime(you.timeMs)}</>}</p>}
+        {summary && <p className="faint daily-compare-summary">{summary}{you && <> · {tag.toLowerCase()} {formatTime(you.timeMs)}</>}</p>}
       </div>
-      {runners.length > 0 && <Curve id={id} runners={runners} you={you} beaten={beaten} runs={runs} />}
+      {runners.length > 0 && <Curve id={id} runners={runners} you={you} beaten={beaten} runs={runs} tag={tag} beats={beats} />}
     </div>
   );
 }
@@ -118,12 +126,16 @@ function Curve({
   you,
   beaten,
   runs,
+  tag,
+  beats,
 }: {
   id: string;
   runners: CurveRunner[];
   you: CurveRunner | null;
   beaten: number | null;
   runs: string;
+  tag: string;
+  beats: string;
 }) {
   const clipId = `compare-curve-beaten-${id}`;
   const { points, toX } = density(runners.map((r) => r.timeMs));
@@ -132,13 +144,13 @@ function Curve({
   const youX = you ? toX(you.timeMs) : null;
   const label =
     you && beaten !== null
-      ? `${runs} on a curve from slower to faster. You beat ${beaten}% of the other runners.`
+      ? `${runs} on a curve from slower to faster. ${beats} ${beaten}% of the other runners.`
       : `${runs} on a curve from slower to faster, ${runners.length} ${runners.length === 1 ? "runner" : "runners"}.`;
   return (
     <div className="compare-curve">
       {you && youX !== null && (
         <span className="compare-curve-you" style={{ left: `${Math.min(92, Math.max(8, youX / 10))}%` }}>
-          You
+          {tag}
         </span>
       )}
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={label}>
@@ -157,7 +169,7 @@ function Curve({
           const x = fmt(toX(r.timeMs));
           return (
             <g key={r.runId} className={r.you ? "compare-curve-tick is-you" : "compare-curve-tick"}>
-              <title>{`${r.you ? "You" : r.name} · ${formatTime(r.timeMs)}`}</title>
+              <title>{`${r.you ? tag : r.name} · ${formatTime(r.timeMs)}`}</title>
               <line x1={x} x2={x} y1={BASE + 4} y2={H} vectorEffect="non-scaling-stroke" />
               <line x1={x} x2={x} y1={BASE - 20} y2={H} className="compare-curve-hit" vectorEffect="non-scaling-stroke" />
             </g>
