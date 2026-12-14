@@ -3,10 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BlockImage } from "@/components/block-image";
+import { PlayerCurve } from "@/components/player-curve";
 import { PODIUM_SIZE, PlayerChip, PlayerPodium, PlayerSlot, rankPlayers } from "@/components/player-ranks";
-import { getPlayerLeaderboard, searchRunNames, searchUsers, type PlayerBoard } from "@/lib/queries";
+import { getPlayerLeaderboard, getPlayerStandings, searchRunNames, searchUsers, type PlayerBoard } from "@/lib/queries";
 import { playerHref } from "@/lib/player-link";
-import { displayName } from "@/lib/session";
+import { displayName, getCurrentUser } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: "Player Leaderboard",
@@ -88,7 +89,11 @@ async function PlayerList({ searchParams }: Pick<PageProps<"/players">, "searchP
     );
   }
 
-  const players = await getPlayerLeaderboard(board);
+  const [players, standings, me] = await Promise.all([
+    getPlayerLeaderboard(board),
+    getPlayerStandings(board === "combined" ? undefined : board),
+    getCurrentUser(),
+  ]);
   const totalRecords = players.reduce((sum, p) => sum + p.records, 0);
   const entries = rankPlayers(players);
   const podium = entries.slice(0, PODIUM_SIZE);
@@ -106,6 +111,11 @@ async function PlayerList({ searchParams }: Pick<PageProps<"/players">, "searchP
           ))}
         </nav>
       </div>
+      {standings.length > 0 && (
+        <section className="panel item-compare" aria-label="How you compare">
+          <PlayerCurve standings={standings} for={{ kind: "board", viewerId: me?.id ?? null }} />
+        </section>
+      )}
       {entries.length === 0 ? (
         <div className="panel"><p className="muted">No world records yet.</p></div>
       ) : (

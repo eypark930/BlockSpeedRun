@@ -66,7 +66,7 @@ async function NamedPlayer({ params }: Pick<PageProps<"/players/[name]">, "param
       </dl>
 
       <section className="panel item-compare" aria-label="How this player compares">
-        <PlayerCurve standings={standings} playerKey={`name:${name.toLowerCase()}`} own={false} />
+        <PlayerCurve standings={standings} for={{ kind: "profile", playerKey: `name:${name.toLowerCase()}`, own: false }} />
       </section>
 
       <section className="stack" aria-labelledby="bests-heading">
