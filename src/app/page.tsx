@@ -6,13 +6,14 @@ import { BlockImage } from "@/components/block-image";
 import { CompareCurve } from "@/components/compare-curve";
 import { ItemTile } from "@/components/item-tile";
 import { MigrationNotice } from "@/components/migration-notice";
+import { PlayerCurve } from "@/components/player-curve";
 import { PlayerChip, PlayerPodium, rankPlayers } from "@/components/player-ranks";
 import { RunTime } from "@/components/run-time";
 import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
 import type { SeedType } from "@/db/schema";
 import { formatDay, getDailyChallenge, getDayRuns, getTopThree, type DailyItem, type DayRun } from "@/lib/daily-challenge";
 import { playerHref } from "@/lib/player-link";
-import { getBlockWorldRecords, getPlayerLeaderboard, getPopularRecords, getSiteStats, listBlocksPage } from "@/lib/queries";
+import { getBlockWorldRecords, getPlayerLeaderboard, getPlayerStandings, getPopularRecords, getSiteStats, listBlocksPage } from "@/lib/queries";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { formatTime } from "@/lib/time";
 import {
@@ -384,9 +385,13 @@ async function DailyChallenge() {
   );
 }
 
-/** The ten players with the most world records, across both seed types, to give everyone a target. */
+/**
+ * The ten players with the most world records, across both seed types, to give everyone a target,
+ * and below them where you stand among every player.
+ */
 async function TopPlayers() {
-  const all = rankPlayers(await getPlayerLeaderboard("combined"));
+  const [players, standings, viewer] = await Promise.all([getPlayerLeaderboard("combined"), getPlayerStandings(), getCurrentUser()]);
+  const all = rankPlayers(players);
   if (all.length === 0) return null;
   const totalRecords = all.reduce((sum, p) => sum + p.records, 0);
   const top = all.slice(0, TOP_COUNT);
@@ -414,6 +419,11 @@ async function TopPlayers() {
               </li>
             ))}
           </ol>
+        </section>
+      )}
+      {standings.length > 0 && (
+        <section className="panel item-compare" aria-label="How you compare">
+          <PlayerCurve standings={standings} for={{ kind: "board", viewerId: viewer?.id ?? null }} />
         </section>
       )}
     </section>
