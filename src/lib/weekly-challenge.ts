@@ -3,7 +3,7 @@ import { asc, desc, eq, gte, lt } from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import { block, weeklyChallenge, type SeedType } from "@/db/schema";
-import { getTopThree, itemColumns, utcDate, type DailyItem } from "@/lib/daily-challenge";
+import { getRunsBetween, getTopThree, itemColumns, utcDate, type DailyItem } from "@/lib/daily-challenge";
 
 /*
  * The home page's weekly challenge. A week runs from Monday 00:00 UTC to the next Monday 00:00 UTC.
@@ -86,3 +86,8 @@ export const getWeeklyChallenge = cache(async (): Promise<WeeklyChallenge | null
   const saved = (await getWeeklySchedule(week)).find((w) => w.week === week);
   return saved?.item?.id ? { week, item: saved.item } : null;
 });
+
+/** Each player's best Random Seed run on the week's item among the runs submitted that week. */
+export function getWeekRuns(week: string, blockId: string) {
+  return getRunsBetween(blockId, WEEKLY_SEED_TYPE, Date.parse(`${week}T00:00:00Z`), weekEnd(week));
+}

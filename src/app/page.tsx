@@ -3,14 +3,14 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BiomePanorama } from "@/components/biome-panorama";
 import { BlockImage } from "@/components/block-image";
-import { DayCurve } from "@/components/day-curve";
+import { CompareCurve } from "@/components/compare-curve";
 import { ItemTile } from "@/components/item-tile";
 import { MigrationNotice } from "@/components/migration-notice";
 import { PlayerChip, PlayerPodium, rankPlayers } from "@/components/player-ranks";
 import { RunTime } from "@/components/run-time";
 import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
 import type { SeedType } from "@/db/schema";
-import { formatDay, getDailyChallenge, getDayRuns, getTopThree, type DailyItem } from "@/lib/daily-challenge";
+import { formatDay, getDailyChallenge, getDayRuns, getTopThree, type DailyItem, type DayRun } from "@/lib/daily-challenge";
 import { playerHref } from "@/lib/player-link";
 import { getBlockWorldRecords, getPlayerLeaderboard, getPopularRecords, getSiteStats, listBlocksPage } from "@/lib/queries";
 import { displayName, getCurrentUser } from "@/lib/session";
@@ -19,6 +19,7 @@ import {
   WEEKLY_BOUNTY,
   WEEKLY_SEED_TYPE,
   getWeeklyChallenge,
+  getWeekRuns,
   getWeeklyTopThree,
   timeLeft,
   weekStart,
@@ -223,6 +224,15 @@ type NamedRun = { user_id: string | null; username: string | null; user_name: st
 const runnerName = (r: NamedRun) =>
   r.user_id ? displayName({ username: r.username, name: r.user_name }, r.player_name) : r.player_name;
 
+/** A period's runs as the "how you compare" curve takes them, marking the viewer's own. */
+const curveRunners = (runs: DayRun[], viewerId: string | null) =>
+  runs.map((r) => ({
+    runId: r.run_id,
+    timeMs: r.time_ms,
+    name: runnerName(r),
+    you: viewerId !== null && r.user_id === viewerId,
+  }));
+
 /**
  * A challenge's item. Its icon and name link to the item's leaderboard. With `records`, it also
  * lists the item's world record on both seed types, each linking to its run and player, and
@@ -298,13 +308,21 @@ function SubmitChallengeRun({ itemId, seedType }: { itemId: string; seedType: Se
   );
 }
 
-/** This week's challenge and its bounty. Shows only in weeks an admin has scheduled. */
+/**
+ * This week's challenge and its bounty. Shows only in weeks an admin has scheduled. Its curve
+ * counts the runs submitted this week, though older runs can still win the bounty.
+ */
 async function WeeklyChallenge() {
   const challenge = await getWeeklyChallenge();
   if (!challenge) return null;
   const { item, week } = challenge;
   const seedType = WEEKLY_SEED_TYPE;
-  const [top, records] = await Promise.all([getWeeklyTopThree(week, item.id), getBlockWorldRecords(item.id)]);
+  const [top, records, weekRuns, viewer] = await Promise.all([
+    getWeeklyTopThree(week, item.id),
+    getBlockWorldRecords(item.id),
+    getWeekRuns(week, item.id),
+    getCurrentUser(),
+  ]);
   return (
     <section id="weekly" className="daily weekly" aria-labelledby="weekly-title">
       <div className="row wrap spread">
@@ -327,6 +345,7 @@ async function WeeklyChallenge() {
           <SubmitChallengeRun itemId={item.id} seedType={seedType} />
         </div>
       </div>
+      <CompareCurve id="weekly" period="week" runners={curveRunners(weekRuns, viewer?.id ?? null)} signedIn={viewer !== null} />
     </section>
   );
 }
@@ -346,12 +365,6 @@ async function DailyChallenge() {
     getDayRuns(item.id, seedType, date),
     getCurrentUser(),
   ]);
-  const runners = dayRuns.map((r) => ({
-    runId: r.run_id,
-    timeMs: r.time_ms,
-    name: runnerName(r),
-    you: viewer !== null && r.user_id === viewer.id,
-  }));
   return (
     <section className="daily" aria-labelledby="daily-title">
       <div className="row wrap spread">
@@ -366,7 +379,7 @@ async function DailyChallenge() {
           <SubmitChallengeRun itemId={item.id} seedType={seedType} />
         </div>
       </div>
-      <DayCurve runners={runners} signedIn={viewer !== null} />
+      <CompareCurve id="daily" period="day" runners={curveRunners(dayRuns, viewer?.id ?? null)} signedIn={viewer !== null} />
     </section>
   );
 }
