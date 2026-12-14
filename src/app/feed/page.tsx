@@ -3,10 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BlockImage } from "@/components/block-image";
+import { FeedCurve } from "@/components/feed-curve";
 import { RunTime } from "@/components/run-time";
 import { playerHref } from "@/lib/player-link";
-import { getRecentRuns } from "@/lib/queries";
-import { displayName } from "@/lib/session";
+import { getRecentRuns, getRunStandings } from "@/lib/queries";
+import { displayName, getCurrentUser } from "@/lib/session";
 import { formatDate } from "@/lib/time";
 
 export const metadata: Metadata = {
@@ -40,7 +41,9 @@ async function RunList({ searchParams }: Pick<PageProps<"/feed">, "searchParams"
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const wrOnly = sp.show === "wr";
-  const runs = await getRecentRuns({ q: q || undefined, wrOnly });
+  const [runs, me] = await Promise.all([getRecentRuns({ q: q || undefined, wrOnly }), getCurrentUser()]);
+  // The World records tab has no curve: every run there beats everyone.
+  const standings = wrOnly ? [] : await getRunStandings(runs.map((r) => r.run_id));
 
   return (
     <div className="stack">
@@ -57,6 +60,11 @@ async function RunList({ searchParams }: Pick<PageProps<"/feed">, "searchParams"
         <Link href={feedHref(q, false)} aria-current={!wrOnly ? "true" : undefined}>All runs</Link>
         <Link href={feedHref(q, true)} aria-current={wrOnly ? "true" : undefined}>World records</Link>
       </nav>
+      {standings.length > 0 && (
+        <section className="panel item-compare" aria-label="How the newest runs compare">
+          <FeedCurve runs={runs} standings={standings} viewerId={me?.id ?? null} q={q} />
+        </section>
+      )}
       {runs.length === 0 ? (
         <div className="panel">
           <p className="muted">No {wrOnly ? "world records" : "runs"}{q ? ` for “${q}”` : " yet"}.</p>

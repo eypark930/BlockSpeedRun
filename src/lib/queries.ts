@@ -588,3 +588,30 @@ export function getPlayerStandings(seedType?: SeedType, categoryName?: string) {
     where p.others > 0
     group by p.player_key`);
 }
+
+/**
+ * Where each of these runs places on its own item and seed type: how many other players' best
+ * verified times it is faster than (`slower`), equal to (`ties`), out of `others`. The run's own
+ * player is left out, as on the run page. Runs with no one else on their leaderboard are left out.
+ */
+export function getRunStandings(runIds: string[]) {
+  if (runIds.length === 0) return Promise.resolve([]);
+  return db.all<{ run_id: string; slower: number; ties: number; others: number }>(sql`
+    with best as (
+      select r.block_id, r.seed_type, coalesce(r.user_id, 'name:' || lower(r.player_name)) as player_key,
+        min(r.time_ms) as t
+      from ${run} r
+      where r.status = 'verified'
+      group by r.block_id, r.seed_type, player_key
+    ),
+    target as (
+      select r.id, r.block_id, r.seed_type, r.time_ms,
+        coalesce(r.user_id, 'name:' || lower(r.player_name)) as player_key
+      from ${run} r
+      where r.id in (${sql.join(runIds.map((id) => sql`${id}`), sql`, `)})
+    )
+    select t.id as run_id, sum(b.t > t.time_ms) as slower, sum(b.t = t.time_ms) as ties, count(*) as others
+    from target t
+    join best b on b.block_id = t.block_id and b.seed_type = t.seed_type and b.player_key <> t.player_key
+    group by t.id`);
+}
