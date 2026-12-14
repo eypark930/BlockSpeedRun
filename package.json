@@ -14,6 +14,7 @@
     "sprites": "tsx scripts/build-sprites.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:migrate:deploy": "tsx scripts/deploy-migrate.ts",
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx --env-file-if-exists=.env scripts/seed.ts",
     "db:categories": "tsx --env-file-if-exists=.env scripts/apply-categories.ts",
