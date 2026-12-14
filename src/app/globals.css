@@ -705,7 +705,7 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
 @media (min-width: 56rem) {
   .daily-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: start; }
 }
-/* The challenge item: a block you can press, like the item tiles. */
+/* The challenge item: a block panel; its icon is a slot you can press, like the item tiles. */
 .daily-item {
   display: flex;
   gap: 1rem;
@@ -714,21 +714,57 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
   background: var(--block-bg);
   border: 2px solid var(--block-edge);
   box-shadow: inset 2px 2px 0 var(--block-light), inset -2px -2px 0 var(--block-dark), 0 3px 0 var(--block-ledge);
-  transition: background 130ms var(--ease-out), translate 130ms var(--ease-out), box-shadow 130ms var(--ease-out);
 }
-.daily-item:hover {
-  color: inherit;
-  background: var(--block-bg-hover);
-  translate: 0 -2px;
-  box-shadow: inset 2px 2px 0 var(--grass), inset -2px -2px 0 #2b4a24, 0 5px 0 var(--block-ledge);
-}
-.daily-item:active { translate: 0 0; }
+.daily-item h3 a { color: inherit; }
+.daily-item h3 a:hover { color: var(--grass-strong); }
+.daily-icon { display: block; transition: translate 130ms var(--ease-out); }
+.daily-icon .slot { transition: box-shadow 130ms var(--ease-out); }
+.daily-icon:hover { translate: 0 -2px; }
+.daily-icon:hover .slot { box-shadow: inset 2px 2px 0 var(--grass), inset -2px -2px 0 #2b4a24, 0 3px 0 var(--block-ledge); }
+.daily-icon:active { translate: 0 0; }
+/* Both seed types' world records; today's seed type is brighter. */
+.daily-wrs { display: grid; gap: 0.3rem; margin: 0.15rem 0 0.1rem; }
+.daily-wrs > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.6rem; opacity: 0.72; }
+.daily-wrs > .is-today { opacity: 1; }
+.daily-wrs dt { min-width: 8.5rem; font-size: 0.8rem; font-weight: 700; color: var(--gold); }
+.daily-wrs dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.5rem; margin: 0; }
+.daily-wrs .time { font-size: 1.05rem; }
+.daily-wr-time { color: inherit; }
+.daily-wr-time:hover .time { color: var(--gold); }
+.daily-wr-player { font-size: 0.85rem; font-weight: 700; color: var(--text-muted); }
 .daily-go { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.85rem; font-weight: 700; color: var(--grass-strong); }
 .daily-top-title { font-size: 0.85rem !important; color: var(--text-muted); }
 .daily-top .rank-row { padding-block: 0.55rem; }
 .daily-top .is-open { opacity: 0.6; }
 .daily-top .is-open .time { color: var(--text-faint); font-size: 1rem; }
-@media (prefers-reduced-motion: reduce) { .daily-item:hover { translate: none; } }
+@media (prefers-reduced-motion: reduce) { .daily-icon:hover { translate: none; } }
+/* "How you compare today": the share of today's runners you beat, over a curve of their times. */
+.daily-compare { display: grid; gap: 0.75rem; padding-top: 1.25rem; border-top: 2px solid var(--border); }
+.daily-percent { margin: 0; font-size: 1.15rem; font-weight: 700; }
+.daily-percent-value { font-family: var(--mono); font-size: 1.9rem; color: var(--grass-strong); }
+.daily-compare-summary { margin: 0; }
+.day-curve { position: relative; padding-top: 1.4rem; }
+.day-curve svg { display: block; width: 100%; height: 150px; overflow: visible; }
+.day-curve-area { fill: var(--surface-3); }
+.day-curve-beaten { fill: color-mix(in srgb, var(--grass) 55%, transparent); }
+.day-curve-line { fill: none; stroke: var(--text-faint); stroke-width: 2; }
+.day-curve-base { stroke: var(--border-strong); stroke-width: 2; }
+.day-curve-tick line { stroke: var(--text-faint); stroke-width: 2; }
+.day-curve-tick.is-you line { stroke: var(--text); stroke-width: 3; }
+.day-curve-tick .day-curve-hit { stroke: transparent; stroke-width: 14; }
+.day-curve-tick:hover line:first-of-type { stroke: var(--text); }
+.day-curve-marker { stroke: var(--text); stroke-width: 2; stroke-dasharray: 4 3; }
+.day-curve-you {
+  position: absolute;
+  top: 0;
+  translate: -50% 0;
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--grass-ink);
+  background: var(--grass-strong);
+}
+.day-curve-axis { display: flex; justify-content: space-between; margin-top: 0.3rem; font-size: 0.8rem; color: var(--text-faint); }
 .daily-form { align-items: end; }
 .daily-form .grow { min-width: 14rem; }
 .daily-day { align-items: center; }

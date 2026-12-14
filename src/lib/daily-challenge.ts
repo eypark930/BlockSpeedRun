@@ -113,3 +113,37 @@ export function getTopThree(blockId: string, seedType: SeedType, submittedBefore
     order by best.time_ms, best.created_at
     limit 3`);
 }
+
+export type DayRun = {
+  run_id: string;
+  time_ms: number;
+  player_name: string;
+  user_id: string | null;
+  username: string | null;
+  user_name: string | null;
+};
+
+/**
+ * Each player's best run on an item and seed type among the runs submitted on one UTC day,
+ * fastest first. This is who the daily challenge's "how you compare" curve counts.
+ */
+export function getDayRuns(blockId: string, seedType: SeedType, date: string) {
+  const start = Date.parse(`${date}T00:00:00Z`);
+  const end = start + DAY_MS;
+  return db.all<DayRun>(sql`
+    with best as (
+      select r.id, r.time_ms, r.created_at, r.player_name, r.user_id,
+        row_number() over (
+          partition by coalesce(r.user_id, 'name:' || lower(r.player_name))
+          order by r.time_ms, r.created_at
+        ) as n
+      from ${run} r
+      where r.block_id = ${blockId} and r.seed_type = ${seedType} and r.status = 'verified'
+        and r.created_at >= ${start} and r.created_at < ${end}
+    )
+    select best.id as run_id, best.time_ms, best.player_name, u.id as user_id, u.username, u.name as user_name
+    from best
+    left join ${user} u on u.id = best.user_id
+    where best.n = 1
+    order by best.time_ms, best.created_at`);
+}

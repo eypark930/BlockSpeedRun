@@ -1,0 +1,138 @@
+import Link from "next/link";
+import { formatTime } from "@/lib/time";
+
+/*
+ * The daily challenge's "how you compare today" curve. It is drawn from the real times of
+ * today's runners (each player's best), smoothed into a bell, with slower times on the left and
+ * faster on the right. The runners you beat are shaded, and the headline gives their share.
+ */
+
+export type CurveRunner = { runId: string; timeMs: number; name: string; you: boolean };
+
+/** viewBox units. The SVG stretches to the box, so marks use non-scaling strokes. */
+const W = 1000;
+const H = 150;
+const BASE = 132;
+const TOP = 10;
+const SAMPLES = 160;
+
+/** A smoothed density of log times (slow times spread out, so log keeps the bell readable). */
+function density(times: number[]) {
+  const xs = times.map((t) => Math.log(Math.max(t, 1)));
+  const n = xs.length;
+  const mean = xs.reduce((a, b) => a + b, 0) / n;
+  const sd = Math.sqrt(xs.reduce((a, b) => a + (b - mean) ** 2, 0) / n);
+  // Silverman's rule, with a floor so a few close runs still make one smooth hill.
+  const h = Math.max(n > 1 ? 1.06 * sd * n ** -0.2 : 0, 0.18);
+  const lo = Math.min(...xs) - 3 * h;
+  const hi = Math.max(...xs) + 3 * h;
+  const ys = Array.from({ length: SAMPLES + 1 }, (_, i) => {
+    const x = lo + ((hi - lo) * i) / SAMPLES;
+    return xs.reduce((sum, xi) => sum + Math.exp(-0.5 * ((x - xi) / h) ** 2), 0);
+  });
+  const peak = Math.max(...ys);
+  // Slower on the left: screen x runs from the slowest log time down to the fastest.
+  const toX = (timeMs: number) => ((hi - Math.log(Math.max(timeMs, 1))) / (hi - lo)) * W;
+  const points = ys.map((y, i) => [W - (W * i) / SAMPLES, BASE - (y / peak) * (BASE - TOP)] as const);
+  return { points: points.reverse(), toX };
+}
+
+const fmt = (n: number) => n.toFixed(1);
+
+export function DayCurve({ runners, signedIn }: { runners: CurveRunner[]; signedIn: boolean }) {
+  const you = runners.find((r) => r.you) ?? null;
+  const others = runners.filter((r) => !r.you);
+  const sorted = runners.map((r) => r.timeMs).sort((a, b) => a - b);
+  const median = sorted.length ? sorted[Math.floor((sorted.length - 1) / 2)] : 0;
+
+  let headline: React.ReactNode;
+  let beaten: number | null = null;
+  if (runners.length === 0) {
+    headline = <>No runs yet today. Be the first to set the curve.</>;
+  } else if (you && others.length === 0) {
+    headline = <>You&rsquo;re the only runner today so far.</>;
+  } else if (you) {
+    const slower = others.filter((r) => r.timeMs > you.timeMs).length;
+    const ties = others.filter((r) => r.timeMs === you.timeMs).length;
+    beaten = Math.floor(((slower + ties / 2) / others.length) * 100);
+    headline = (
+      <>
+        You beat <strong className="daily-percent-value">{beaten}%</strong> of today&rsquo;s runners
+      </>
+    );
+  } else if (signedIn) {
+    headline = <>Submit a run today to see how many runners you beat.</>;
+  } else {
+    headline = (
+      <>
+        <Link href="/login">Log in</Link> and submit a run today to see how many runners you beat.
+      </>
+    );
+  }
+
+  const summary =
+    runners.length === 0
+      ? null
+      : `${runners.length} ${runners.length === 1 ? "runner" : "runners"} today · fastest ${formatTime(sorted[0])} · median ${formatTime(median)}`;
+
+  return (
+    <div className="daily-compare">
+      <div className="stack-sm">
+        <h3 className="daily-top-title">How you compare today</h3>
+        <p className="daily-percent">{headline}</p>
+        {summary && <p className="faint daily-compare-summary">{summary}{you && <> · you {formatTime(you.timeMs)}</>}</p>}
+      </div>
+      {runners.length > 0 && <Curve runners={runners} you={you} beaten={beaten} />}
+    </div>
+  );
+}
+
+function Curve({ runners, you, beaten }: { runners: CurveRunner[]; you: CurveRunner | null; beaten: number | null }) {
+  const { points, toX } = density(runners.map((r) => r.timeMs));
+  const line = points.map(([x, y], i) => `${i ? "L" : "M"}${fmt(x)},${fmt(y)}`).join("");
+  const area = `${line}L${W},${BASE}L0,${BASE}Z`;
+  const youX = you ? toX(you.timeMs) : null;
+  const label =
+    you && beaten !== null
+      ? `Today's runs on a curve from slower to faster. You beat ${beaten}% of the other runners.`
+      : `Today's runs on a curve from slower to faster, ${runners.length} ${runners.length === 1 ? "runner" : "runners"}.`;
+  return (
+    <div className="day-curve">
+      {you && youX !== null && (
+        <span className="day-curve-you" style={{ left: `${Math.min(92, Math.max(8, youX / 10))}%` }}>
+          You
+        </span>
+      )}
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={label}>
+        {youX !== null && (
+          <defs>
+            <clipPath id="day-curve-beaten">
+              <rect x="0" y="0" width={fmt(youX)} height={H} />
+            </clipPath>
+          </defs>
+        )}
+        <path d={area} className="day-curve-area" />
+        {youX !== null && <path d={area} className="day-curve-beaten" clipPath="url(#day-curve-beaten)" />}
+        <path d={line} className="day-curve-line" vectorEffect="non-scaling-stroke" />
+        <line x1="0" x2={W} y1={BASE} y2={BASE} className="day-curve-base" vectorEffect="non-scaling-stroke" />
+        {runners.map((r) => {
+          const x = fmt(toX(r.timeMs));
+          return (
+            <g key={r.runId} className={r.you ? "day-curve-tick is-you" : "day-curve-tick"}>
+              <title>{`${r.you ? "You" : r.name} · ${formatTime(r.timeMs)}`}</title>
+              <line x1={x} x2={x} y1={BASE + 4} y2={H} vectorEffect="non-scaling-stroke" />
+              <line x1={x} x2={x} y1={BASE - 20} y2={H} className="day-curve-hit" vectorEffect="non-scaling-stroke" />
+            </g>
+          );
+        })}
+        {youX !== null && (
+          <line x1={fmt(youX)} x2={fmt(youX)} y1="0" y2={BASE} className="day-curve-marker" vectorEffect="non-scaling-stroke" />
+        )}
+      </svg>
+      <div className="day-curve-axis" aria-hidden>
+        <span>← Slower</span>
+        <span>Faster →</span>
+      </div>
+    </div>
+  );
+}

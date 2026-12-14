@@ -3,16 +3,17 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BiomePanorama } from "@/components/biome-panorama";
 import { BlockImage } from "@/components/block-image";
+import { DayCurve } from "@/components/day-curve";
 import { ItemTile } from "@/components/item-tile";
 import { MigrationNotice } from "@/components/migration-notice";
 import { PlayerChip, PlayerPodium, rankPlayers } from "@/components/player-ranks";
 import { RunTime } from "@/components/run-time";
 import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
 import type { SeedType } from "@/db/schema";
-import { formatDay, getDailyChallenge, getTopThree, type DailyItem } from "@/lib/daily-challenge";
+import { formatDay, getDailyChallenge, getDayRuns, getTopThree, type DailyItem } from "@/lib/daily-challenge";
 import { playerHref } from "@/lib/player-link";
-import { getPlayerLeaderboard, getPopularRecords, getSiteStats, listBlocksPage } from "@/lib/queries";
-import { displayName } from "@/lib/session";
+import { getBlockWorldRecords, getPlayerLeaderboard, getPopularRecords, getSiteStats, listBlocksPage } from "@/lib/queries";
+import { displayName, getCurrentUser } from "@/lib/session";
 import { formatTime } from "@/lib/time";
 import {
   WEEKLY_BOUNTY,
@@ -216,17 +217,69 @@ function TopPlaces({ top, leader }: { top: TopRuns; leader: "wr" | "bounty" }) {
   );
 }
 
-/** Links a challenge's item to its leaderboard. */
-function ChallengeItem({ item, seedType, linkLabel }: { item: DailyItem; seedType: SeedType; linkLabel: string }) {
+type WorldRecords = Awaited<ReturnType<typeof getBlockWorldRecords>>;
+type NamedRun = { user_id: string | null; username: string | null; user_name: string | null; player_name: string };
+
+const runnerName = (r: NamedRun) =>
+  r.user_id ? displayName({ username: r.username, name: r.user_name }, r.player_name) : r.player_name;
+
+/**
+ * A challenge's item. Its icon and name link to the item's leaderboard. With `records`, it also
+ * lists the item's world record on both seed types, each linking to its run and player.
+ */
+function ChallengeItem({
+  item,
+  seedType,
+  linkLabel,
+  records,
+}: {
+  item: DailyItem;
+  seedType: SeedType;
+  linkLabel: string;
+  records?: WorldRecords;
+}) {
+  const href = `/blocks/${item.id}${seedType === "set" ? "?seed=set" : ""}`;
   return (
-    <Link className="daily-item" href={`/blocks/${item.id}${seedType === "set" ? "?seed=set" : ""}`}>
-      <BlockImage src={item.imageUrl} name={item.name} size="lg" />
-      <span className="stack-sm">
-        <h3>Obtain {item.name}</h3>
-        <span className="muted">{seedType === "set" ? "Set Seed" : "Random Seed"}</span>
-        <span className="daily-go">{linkLabel} <ChevronRight aria-hidden size={15} /></span>
-      </span>
-    </Link>
+    <div className="daily-item">
+      <Link className="daily-icon" href={href} aria-label={`${item.name} leaderboard`}>
+        <BlockImage src={item.imageUrl} name={item.name} size="lg" />
+      </Link>
+      <div className="stack-sm">
+        <h3>
+          <Link href={href}>Obtain {item.name}</Link>
+        </h3>
+        <span className="muted">{records ? "Today on " : ""}{seedType === "set" ? "Set Seed" : "Random Seed"}</span>
+        {records && (
+          <dl className="daily-wrs">
+            {(["random", "set"] as const).map((s) => {
+              const wr = records[s];
+              return (
+                <div key={s} className={s === seedType ? "is-today" : undefined}>
+                  <dt>{s === "set" ? "Set Seed" : "Random Seed"} WR</dt>
+                  <dd>
+                    {wr ? (
+                      <>
+                        <Link href={`/runs/${wr.run_id}`} className="daily-wr-time" aria-label={`${formatTime(wr.time_ms)}, view run`}>
+                          <RunTime ms={wr.time_ms} />
+                        </Link>
+                        <Link className="daily-wr-player" href={playerHref(wr.user_id, wr.player_name)}>
+                          {runnerName(wr)}
+                        </Link>
+                      </>
+                    ) : (
+                      <span className="faint">None yet</span>
+                    )}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        )}
+        <Link className="daily-go" href={href}>
+          {linkLabel} <ChevronRight aria-hidden size={15} />
+        </Link>
+      </div>
+    </div>
   );
 }
 
@@ -275,12 +328,27 @@ async function WeeklyChallenge() {
   );
 }
 
-/** Today's challenge: an item an admin planned for today, or a random one. */
+/**
+ * Today's challenge: an item an admin planned for today, or a random one. Shows the item's world
+ * records on both seed types, its top 3, and a curve of today's runs that tells a signed-in runner
+ * what share of them they beat.
+ */
 async function DailyChallenge() {
   const challenge = await getDailyChallenge();
   if (!challenge) return null;
   const { item, seedType, date } = challenge;
-  const top = await getTopThree(item.id, seedType);
+  const [top, records, dayRuns, viewer] = await Promise.all([
+    getTopThree(item.id, seedType),
+    getBlockWorldRecords(item.id),
+    getDayRuns(item.id, seedType, date),
+    getCurrentUser(),
+  ]);
+  const runners = dayRuns.map((r) => ({
+    runId: r.run_id,
+    timeMs: r.time_ms,
+    name: runnerName(r),
+    you: viewer !== null && r.user_id === viewer.id,
+  }));
   return (
     <section className="daily" aria-labelledby="daily-title">
       <div className="row wrap spread">
@@ -288,13 +356,14 @@ async function DailyChallenge() {
         <span className="faint">{formatDay(date)} · a new item every day at 00:00 UTC</span>
       </div>
       <div className="daily-body">
-        <ChallengeItem item={item} seedType={seedType} linkLabel="View leaderboard" />
+        <ChallengeItem item={item} seedType={seedType} linkLabel="View leaderboard" records={records} />
         <div className="stack-sm">
           <h3 className="daily-top-title">Current top 3</h3>
           <TopPlaces top={top} leader="wr" />
           <SubmitChallengeRun itemId={item.id} seedType={seedType} />
         </div>
       </div>
+      <DayCurve runners={runners} signedIn={viewer !== null} />
     </section>
   );
 }
