@@ -25,14 +25,16 @@ export function PlayerCurve({
   standings: PlayerStanding[];
   for:
     | { kind: "profile"; playerKey: string; own: boolean }
-    | { kind: "board"; viewerId: string | null };
+    /** `scope` names the leaderboards counted, after "How you compare": "in Tools on Random Seed". */
+    | { kind: "board"; viewerId: string | null; scope?: string };
 }) {
   const playerKey = subject.kind === "profile" ? subject.playerKey : subject.viewerId;
   const own = subject.kind === "board" || subject.own;
   const me = (playerKey && standings.find((s) => s.player_key === playerKey)) || null;
   const others = standings.filter((s) => s !== me);
   const nameOf = (s: PlayerStanding) => (s.user_id ? s.username || s.user_name || s.player_name : s.player_name);
-  const title = <h3 className="daily-top-title">How {own ? "you compare" : "this player compares"}</h3>;
+  const scope = subject.kind === "board" && subject.scope ? ` ${subject.scope}` : "";
+  const title = <h3 className="daily-top-title">How {own ? "you compare" : "this player compares"}{scope}</h3>;
 
   if (standings.length === 0 || (!me && subject.kind === "profile")) {
     return (
