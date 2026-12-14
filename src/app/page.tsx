@@ -225,18 +225,21 @@ const runnerName = (r: NamedRun) =>
 
 /**
  * A challenge's item. Its icon and name link to the item's leaderboard. With `records`, it also
- * lists the item's world record on both seed types, each linking to its run and player.
+ * lists the item's world record on both seed types, each linking to its run and player, and
+ * `when` ("Today", "This week") says when the challenge's seed type applies.
  */
 function ChallengeItem({
   item,
   seedType,
   linkLabel,
   records,
+  when,
 }: {
   item: DailyItem;
   seedType: SeedType;
   linkLabel: string;
   records?: WorldRecords;
+  when?: string;
 }) {
   const href = `/blocks/${item.id}${seedType === "set" ? "?seed=set" : ""}`;
   return (
@@ -248,7 +251,7 @@ function ChallengeItem({
         <h3>
           <Link href={href}>Obtain {item.name}</Link>
         </h3>
-        <span className="muted">{records ? "Today on " : ""}{seedType === "set" ? "Set Seed" : "Random Seed"}</span>
+        <span className="muted">{when ? `${when} on ` : ""}{seedType === "set" ? "Set Seed" : "Random Seed"}</span>
         {records && (
           <dl className="daily-wrs">
             {(["random", "set"] as const).map((s) => {
@@ -301,7 +304,7 @@ async function WeeklyChallenge() {
   if (!challenge) return null;
   const { item, week } = challenge;
   const seedType = WEEKLY_SEED_TYPE;
-  const top = await getWeeklyTopThree(week, item.id);
+  const [top, records] = await Promise.all([getWeeklyTopThree(week, item.id), getBlockWorldRecords(item.id)]);
   return (
     <section id="weekly" className="daily weekly" aria-labelledby="weekly-title">
       <div className="row wrap spread">
@@ -317,7 +320,7 @@ async function WeeklyChallenge() {
         </p>
       </div>
       <div className="daily-body">
-        <ChallengeItem item={item} seedType={seedType} linkLabel="View leaderboard" />
+        <ChallengeItem item={item} seedType={seedType} linkLabel="View leaderboard" records={records} when="This week" />
         <div className="stack-sm">
           <h3 className="daily-top-title">Fastest runs</h3>
           <TopPlaces top={top} leader="bounty" />
@@ -356,7 +359,7 @@ async function DailyChallenge() {
         <span className="faint">{formatDay(date)} · a new item every day at 00:00 UTC</span>
       </div>
       <div className="daily-body">
-        <ChallengeItem item={item} seedType={seedType} linkLabel="View leaderboard" records={records} />
+        <ChallengeItem item={item} seedType={seedType} linkLabel="View leaderboard" records={records} when="Today" />
         <div className="stack-sm">
           <h3 className="daily-top-title">Current top 3</h3>
           <TopPlaces top={top} leader="wr" />
