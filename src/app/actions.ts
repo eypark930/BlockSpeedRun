@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -116,6 +116,21 @@ async function notifyRecordBeaten(
   await notify([{ userId: before.userId, type: "record_beaten", actorId, runId: newRun.id }]);
 }
 
+/** The player's verified runs on one board (item + seed type), fastest first. */
+function playerBoardRuns(userId: string, blockId: string, seedType: (typeof SEED_TYPES)[number]) {
+  return db
+    .select({ id: run.id, timeMs: run.timeMs })
+    .from(run)
+    .where(and(eq(run.userId, userId), eq(run.blockId, blockId), eq(run.seedType, seedType), eq(run.status, "verified")))
+    .orderBy(asc(run.timeMs), asc(run.createdAt));
+}
+
+/** A player keeps one run per board: once `keepId` is their best, their slower runs there are removed. */
+async function removeSlowerRuns(userId: string, blockId: string, seedType: (typeof SEED_TYPES)[number], keepId: string, keepMs: number) {
+  const slower = (await playerBoardRuns(userId, blockId, seedType)).filter((r) => r.id !== keepId && r.timeMs > keepMs).map((r) => r.id);
+  if (slower.length) await db.delete(run).where(inArray(run.id, slower));
+}
+
 export async function submitRun(_: FormState, formData: FormData): Promise<FormState> {
   const me = await getCurrentUser();
   if (!me) return { error: "You must be logged in to submit a run." };
@@ -135,6 +150,12 @@ export async function submitRun(_: FormState, formData: FormData): Promise<FormS
     .limit(1);
   if (duplicate) return { error: "You've already submitted a run with this video for this item." };
 
+  // One run per player per board: a faster run replaces the old one, a slower one isn't kept.
+  const [best] = await playerBoardRuns(me.id, blockId, values.seedType).limit(1);
+  if (best && values.timeMs >= best.timeMs) {
+    return { error: "You already have a run on this item that's as fast or faster. Only a faster time replaces it." };
+  }
+
   const limited = await rateLimitError("submission", me);
   if (limited) return { error: limited };
 
@@ -145,6 +166,7 @@ export async function submitRun(_: FormState, formData: FormData): Promise<FormS
     .insert(run)
     .values({ blockId, userId: me.id, playerName: displayName(me), status: "verified", ...values })
     .returning({ id: run.id });
+  await removeSlowerRuns(me.id, blockId, values.seedType, created.id, values.timeMs);
 
   const followerIds = await getFollowerIds(me.id);
   await notify(followerIds.map((userId) => ({ userId, type: "new_run" as const, actorId: me.id, runId: created.id })));
@@ -173,6 +195,10 @@ export async function updateRun(_: FormState, formData: FormData): Promise<FormS
 
   const recordBefore = await getWorldRecordHolder(target.blockId, values.seedType);
   await db.update(run).set({ ...values, editedAt: new Date() }).where(eq(run.id, runId));
+  // An edit that makes this the player's best time replaces their slower runs on the board.
+  if (target.userId && target.status === "verified") {
+    await removeSlowerRuns(target.userId, target.blockId, values.seedType, runId, values.timeMs);
+  }
   if (target.status === "verified") {
     await notifyRecordBeaten(recordBefore, { id: runId, blockId: target.blockId, seedType: values.seedType, timeMs: values.timeMs }, target.userId ?? me.id);
   }
