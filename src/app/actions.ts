@@ -29,6 +29,7 @@ import { DATE_PATTERN, utcDate } from "@/lib/daily-challenge";
 import { getFollowerIds, getWorldRecordHolder } from "@/lib/queries";
 import { displayName, getCurrentUser, requireAdmin, type CurrentUser } from "@/lib/session";
 import { blockArt } from "@/lib/sprites";
+import { accountLabel, applyTransfer, findAccount } from "@/lib/transfer-runs";
 import { rateLimitError } from "@/lib/rate-limit";
 import { saveImage } from "@/lib/storage";
 import { toMs } from "@/lib/time";
@@ -614,6 +615,23 @@ export async function clearDailyChallenge(date: string) {
   if (!DATE_PATTERN.test(date)) return;
   await db.delete(dailyChallenge).where(eq(dailyChallenge.date, date));
   refreshSite();
+}
+
+// ---------- Admin: transfer old runs to an account ----------
+
+/**
+ * Attaches the runs imported under an old player name to an account (Manage → Transfer). Only runs
+ * with no account yet move, so nothing already on an account is touched.
+ */
+export async function transferRuns(playerName: string, accountId: string) {
+  await requireAdmin();
+  const name = playerName.trim();
+  if (!name) return;
+  const found = await findAccount(accountId);
+  if ("error" in found) return;
+  const moved = await applyTransfer(name, found.account);
+  refreshSite();
+  redirect(`/admin/transfer?moved=${moved}&to=${encodeURIComponent(accountLabel(found.account))}`);
 }
 
 /** How far ahead admins can plan the weekly challenge. */
