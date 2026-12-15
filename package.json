@@ -26,6 +26,7 @@
     "import:base44": "tsx --env-file-if-exists=.env scripts/import-base44.ts",
     "import:runs": "tsx --env-file-if-exists=.env scripts/import-runs.ts",
     "transfer:runs": "tsx scripts/transfer-runs.ts",
+    "dedupe:runs": "tsx scripts/dedupe-runs.ts",
     "pretypecheck": "npm run sprites",
     "typecheck": "tsc --noEmit"
   },
