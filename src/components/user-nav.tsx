@@ -17,7 +17,7 @@ function describe(type: NotificationType, blockName: string | null, timeMs: numb
     case "new_comment":
       return `commented on your run${on}`;
     case "record_beaten":
-      return `took your world record${on}${timeMs ? ` with ${formatTime(timeMs)}` : ""}`;
+      return `took your world record${on}${timeMs != null ? ` with ${formatTime(timeMs)}` : ""}`;
     case "run_rejected":
       return `rejected your run${on}. Open it to see why.`;
     case "run_restored":

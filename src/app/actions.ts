@@ -29,6 +29,7 @@ import { DATE_PATTERN, utcDate } from "@/lib/daily-challenge";
 import { getFollowerIds, getWorldRecordHolder } from "@/lib/queries";
 import { displayName, getCurrentUser, requireAdmin, type CurrentUser } from "@/lib/session";
 import { blockArt } from "@/lib/sprites";
+import { accountLabel, applyTransfer, findAccount } from "@/lib/transfer-runs";
 import { rateLimitError } from "@/lib/rate-limit";
 import { saveImage } from "@/lib/storage";
 import { toMs } from "@/lib/time";
@@ -94,9 +95,11 @@ const runFields = z
 function parseRunFields(formData: FormData) {
   const parsed = runFields.safeParse(fields(formData));
   if (!parsed.success) return { error: firstError(parsed.error) } as const;
+  // 0.000 is a valid time, but a form with every time box empty is a forgotten time, not a zero.
+  const filledIn = ["hours", "minutes", "seconds", "milliseconds"].some((name) => String(formData.get(name) ?? "").trim() !== "");
+  if (!filledIn) return { error: "Enter your time." } as const;
   const { hours, minutes, seconds, milliseconds, minecraftVersion, ...rest } = parsed.data;
   const timeMs = toMs({ hours, minutes, seconds, milliseconds });
-  if (timeMs <= 0) return { error: "Enter your time." } as const;
   // Keep version labels consistent ("v1.16.1" and "1.16.1" are the same version).
   return { values: { ...rest, minecraftVersion: minecraftVersion.replace(/^v/i, ""), timeMs } } as const;
 }
@@ -614,6 +617,23 @@ export async function clearDailyChallenge(date: string) {
   if (!DATE_PATTERN.test(date)) return;
   await db.delete(dailyChallenge).where(eq(dailyChallenge.date, date));
   refreshSite();
+}
+
+// ---------- Admin: transfer old runs to an account ----------
+
+/**
+ * Attaches the runs imported under an old player name to an account (Manage → Transfer). Only runs
+ * with no account yet move, so nothing already on an account is touched.
+ */
+export async function transferRuns(playerName: string, accountId: string) {
+  await requireAdmin();
+  const name = playerName.trim();
+  if (!name) return;
+  const found = await findAccount(accountId);
+  if ("error" in found) return;
+  const moved = await applyTransfer(name, found.account);
+  refreshSite();
+  redirect(`/admin/transfer?moved=${moved}&to=${encodeURIComponent(accountLabel(found.account))}`);
 }
 
 /** How far ahead admins can plan the weekly challenge. */
