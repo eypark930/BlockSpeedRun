@@ -13,7 +13,7 @@ type RunDefaults = {
 };
 
 function splitMs(ms: number | undefined) {
-  if (!ms) return { h: "", m: "", s: "", ms: "" };
+  if (ms === undefined) return { h: "", m: "", s: "", ms: "" };
   return {
     h: Math.floor(ms / 3_600_000) || "",
     m: Math.floor((ms % 3_600_000) / 60_000) || "",

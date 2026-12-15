@@ -95,9 +95,11 @@ const runFields = z
 function parseRunFields(formData: FormData) {
   const parsed = runFields.safeParse(fields(formData));
   if (!parsed.success) return { error: firstError(parsed.error) } as const;
+  // 0.000 is a valid time, but a form with every time box empty is a forgotten time, not a zero.
+  const filledIn = ["hours", "minutes", "seconds", "milliseconds"].some((name) => String(formData.get(name) ?? "").trim() !== "");
+  if (!filledIn) return { error: "Enter your time." } as const;
   const { hours, minutes, seconds, milliseconds, minecraftVersion, ...rest } = parsed.data;
   const timeMs = toMs({ hours, minutes, seconds, milliseconds });
-  if (timeMs <= 0) return { error: "Enter your time." } as const;
   // Keep version labels consistent ("v1.16.1" and "1.16.1" are the same version).
   return { values: { ...rest, minecraftVersion: minecraftVersion.replace(/^v/i, ""), timeMs } } as const;
 }
