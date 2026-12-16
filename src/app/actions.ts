@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
 import {
@@ -26,6 +27,7 @@ import {
 } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { DATE_PATTERN, utcDate } from "@/lib/daily-challenge";
+import { announceWorldRecord } from "@/lib/discord";
 import { getFollowerIds, getWorldRecordHolder } from "@/lib/queries";
 import { displayName, getCurrentUser, requireAdmin, type CurrentUser } from "@/lib/session";
 import { blockArt } from "@/lib/sprites";
@@ -104,16 +106,25 @@ function parseRunFields(formData: FormData) {
   return { values: { ...rest, minecraftVersion: minecraftVersion.replace(/^v/i, ""), timeMs } } as const;
 }
 
-/** Tells the previous record holder when a new run takes their world record. */
-async function notifyRecordBeaten(
-  before: { id: string; userId: string | null; timeMs: number } | null,
-  newRun: { id: string; blockId: string; seedType: (typeof SEED_TYPES)[number]; timeMs: number },
-  actorId: string,
-) {
-  if (!before?.userId || before.userId === actorId || newRun.timeMs >= before.timeMs) return;
+/**
+ * When a run becomes the world record on its board, tells the previous holder on the site and
+ * announces it in Discord. `before` is the record just before the run was submitted or edited.
+ */
+async function reportNewRecord(before: Awaited<ReturnType<typeof getWorldRecordHolder>>, runId: string, actorId: string) {
+  const [newRun] = await db
+    .select({ id: run.id, blockId: run.blockId, seedType: run.seedType, userId: run.userId, playerName: run.playerName, timeMs: run.timeMs })
+    .from(run)
+    .where(eq(run.id, runId))
+    .limit(1);
+  // Correcting the time of a run that already was the record isn't a new record.
+  if (!newRun || before?.id === runId || (before && newRun.timeMs >= before.timeMs)) return;
   const now = await getWorldRecordHolder(newRun.blockId, newRun.seedType);
-  if (now?.id !== newRun.id) return;
-  await notify([{ userId: before.userId, type: "record_beaten", actorId, runId: newRun.id }]);
+  if (now?.id !== runId) return;
+  if (before?.userId && before.userId !== actorId) {
+    await notify([{ userId: before.userId, type: "record_beaten", actorId, runId }]);
+  }
+  // Once the page has been sent, so the player isn't kept waiting on Discord.
+  after(() => announceWorldRecord(newRun, before));
 }
 
 /** The player's verified runs on one board (item + seed type), fastest first. */
@@ -170,7 +181,7 @@ export async function submitRun(_: FormState, formData: FormData): Promise<FormS
 
   const followerIds = await getFollowerIds(me.id);
   await notify(followerIds.map((userId) => ({ userId, type: "new_run" as const, actorId: me.id, runId: created.id })));
-  await notifyRecordBeaten(recordBefore, { id: created.id, blockId, seedType: values.seedType, timeMs: values.timeMs }, me.id);
+  await reportNewRecord(recordBefore, created.id, me.id);
 
   refreshSite();
   redirect(`/runs/${created.id}?submitted=1`);
@@ -199,9 +210,7 @@ export async function updateRun(_: FormState, formData: FormData): Promise<FormS
   if (target.userId && target.status === "verified") {
     await removeSlowerRuns(target.userId, target.blockId, values.seedType, runId, values.timeMs);
   }
-  if (target.status === "verified") {
-    await notifyRecordBeaten(recordBefore, { id: runId, blockId: target.blockId, seedType: values.seedType, timeMs: values.timeMs }, target.userId ?? me.id);
-  }
+  if (target.status === "verified") await reportNewRecord(recordBefore, runId, target.userId ?? me.id);
 
   refreshSite();
   redirect(`/runs/${runId}?edited=1`);

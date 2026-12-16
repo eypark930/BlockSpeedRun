@@ -534,7 +534,7 @@ export function listUsersForAdmin({ q, filter, id, limit = 100 }: { q?: string; 
 /** The current world record run for a block and seed type, if any. */
 export async function getWorldRecordHolder(blockId: string, seedType: SeedType) {
   const [row] = await db
-    .select({ id: run.id, userId: run.userId, timeMs: run.timeMs })
+    .select({ id: run.id, userId: run.userId, playerName: run.playerName, timeMs: run.timeMs })
     .from(run)
     .where(and(eq(run.blockId, blockId), eq(run.seedType, seedType), eq(run.status, "verified")))
     .orderBy(asc(run.timeMs), asc(run.createdAt))

@@ -63,7 +63,7 @@ npm run make-admin -- you@example.com
 | `/feed` | `/Feed` | Newest world records across all blocks |
 | `/players` | `/PlayerLeaderboard` | Players ranked by world records held (combined / random / set), player search |
 | `/profile/[id]`, `/profile`, `/profile/edit` | `/Profile?id=` | Profile, bio, personal bests, followers and following, the owner's hidden runs, follow; edit username, name, bio, picture |
-| `/settings` | | Change password, link Google/Discord, delete account |
+| `/settings` | | Change password, link or unlink Google/Discord, delete account |
 | `/forgot-password`, `/reset-password` | | Password reset by email |
 | `/rules`, `/tips` (+ `/edit`) | `/Rules`, `/Tips` | Admin-editable site copy |
 | `/admin` | `/ManageRuns` | Review queue: reported runs with their report reasons, search, bulk verify/reject |
@@ -81,6 +81,7 @@ The header also has the Discord link (`NEXT_PUBLIC_DISCORD_INVITE_URL`), the BET
 - **World record** = the fastest verified run on a block for a seed type (ties go to the earlier run). Leaderboards list every verified run, so a player can appear more than once.
 - **Run counts and best times** are computed from verified runs, not stored, so they can't drift.
 - **Notifications**: followers get one when a player submits a run; players get one when someone follows them, comments on their run or takes their world record, and when an admin rejects or restores their run.
+- **World records in Discord** (`src/lib/discord.ts`): when a submitted or edited run becomes the world record on its item and seed type, it is posted to the channel `DISCORD_RECORDS_WEBHOOK_URL` belongs to, with the old and new times, the seed type and a link to the run. The new and previous holders are pinged if they linked Discord in their settings (or log in with it) and are in the server. Players who haven't linked are shown by name. Without a webhook the message is printed to the server log. It is sent once after the page, with one retry, so a Discord outage can lose an announcement but never a run. Correcting the time of a run that is already the record, or an admin restoring a run, isn't announced.
 - **Moderation**: a report hides a run until an admin decides. A rejection can carry a reason, which the runner sees on the run and on their profile. Banned players can't log in (Better Auth admin plugin); a ban can also hide all of their runs.
 - **Accounts**: email and password (username chosen at sign-up, unique ignoring case), plus Google and Discord when configured. Password reset emails go through Resend when `RESEND_API_KEY` is set and are printed to the server log otherwise.
 - **Rate limits** (`src/lib/rate-limit.ts`): each player can submit 5 runs per 10 minutes and 30 per day, post 5 comments per minute and 60 per hour, and send 10 reports per hour and 30 per day. They are counted from the player's own rows in the database, so they hold across every server instance without a separate store. Admins are not limited. Sign-in, sign-up and password-reset emails are limited per IP by Better Auth (20 sign-ins per 15 minutes, 10 sign-ups and 5 reset emails per hour, set in `src/lib/auth.ts`), stored in the `rate_limit` table for the same reason. Better Auth only applies these in production.
@@ -154,7 +155,8 @@ The site runs as a Cloudflare Worker named `blockspeedrun`, built by [`@opennext
    - `BETTER_AUTH_URL`: `https://blockspeedrun.com`
    - `RESEND_API_KEY` and `EMAIL_FROM` (from [Resend](https://resend.com), after verifying the domain there) so password reset emails are sent. Without them the reset link is only written to the Worker's log, so players can't reset a password.
    - Optional: `BETTER_AUTH_TRUSTED_ORIGINS`, only if the site is also served from an address other than `BETTER_AUTH_URL`.
-   - Optional: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`. Add `https://blockspeedrun.com/api/auth/callback/google` and `…/callback/discord` as redirect URLs in those apps.
+   - Optional: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`. Add `https://blockspeedrun.com/api/auth/callback/google` and `…/callback/discord` as redirect URLs in those apps. Discord's pair is what lets players link their Discord account.
+   - Optional: `DISCORD_RECORDS_WEBHOOK_URL`, to announce new world records. In Discord, open the channel's **Edit Channel → Integrations → Webhooks → New Webhook**, pick its name and picture, and **Copy Webhook URL**. Anyone with that address can post in the channel, so treat it like a password.
 4. **Domain.** Once the domain's DNS is on Cloudflare and the Worker is deployed, open the Worker's **Settings → Domains & Routes → Add → Custom domain** and add `blockspeedrun.com` and `www.blockspeedrun.com`. If Cloudflare reports an existing record, delete the old one (it points at the Base44 site); that is the moment the domain switches over.
 
 ### Deploying

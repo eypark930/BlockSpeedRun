@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -10,26 +10,24 @@ import { AccountForms } from "./account-forms";
 
 export const metadata: Metadata = { title: "Account settings" };
 
-export default function SettingsPage() {
+export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
   return (
     <div className="stack-lg" style={{ maxWidth: "36rem" }}>
       <h1>Account settings</h1>
       <Suspense fallback={<p className="muted">Loading…</p>}>
-        <Settings />
+        <Settings searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Settings() {
+async function Settings({ searchParams }: Pick<PageProps<"/settings">, "searchParams">) {
   const me = await requireUser("/settings");
-  const accounts = await db.select({ providerId: account.providerId }).from(account).where(eq(account.userId, me.id));
-  const [credential] = await db
-    .select({ id: account.id })
-    .from(account)
-    .where(and(eq(account.userId, me.id), eq(account.providerId, "credential")))
-    .limit(1);
-  const linked = accounts.map((a) => a.providerId).filter((p) => p !== "credential");
+  const [{ error }, accounts] = await Promise.all([
+    searchParams,
+    db.select({ id: account.id, providerId: account.providerId }).from(account).where(eq(account.userId, me.id)),
+  ]);
+  const linked = accounts.filter((a) => a.providerId !== "credential");
 
   return (
     <div className="stack-lg">
@@ -40,9 +38,10 @@ async function Settings() {
       </section>
       <AccountForms
         email={me.email}
-        hasPassword={Boolean(credential)}
+        hasPassword={linked.length < accounts.length}
         linked={linked}
-        available={enabledSocialProviders.filter((p) => !linked.includes(p))}
+        available={enabledSocialProviders.filter((p) => !linked.some((a) => a.providerId === p))}
+        linkError={typeof error === "string" ? error : undefined}
       />
     </div>
   );

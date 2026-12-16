@@ -6,6 +6,12 @@ import { authClient } from "@/lib/auth-client";
 
 const LABELS: Record<string, string> = { google: "Google", discord: "Discord" };
 
+/** Why linking failed, by the code Better Auth sends back to this page (`?error=`). */
+const LINK_ERRORS: Record<string, string> = {
+  "account_already_linked_to_different_user": "That account is already linked to another BlockSpeedRun account. Unlink it there first.",
+  "access_denied": "Linking was cancelled.",
+};
+
 type Status = { error?: string; ok?: string; pending?: boolean };
 
 function useStatus() {
@@ -24,15 +30,46 @@ export function AccountForms({
   hasPassword,
   linked,
   available,
+  linkError,
 }: {
   email: string;
   hasPassword: boolean;
-  linked: string[];
+  linked: { id: string; providerId: string }[];
   available: ("google" | "discord")[];
+  linkError?: string;
 }) {
   const router = useRouter();
   const [pw, setPw] = useStatus();
   const [del, setDel] = useStatus();
+  const [link, setLink] = useState<Status>(
+    linkError ? { error: LINK_ERRORS[linkError] ?? "Couldn’t link that account. Please try again." } : {},
+  );
+  const linkedNames = linked.map((a) => LABELS[a.providerId] ?? a.providerId);
+  // Without a password, the last linked account is the only way to log in, so it has to stay.
+  const canUnlink = hasPassword || linked.length > 1;
+
+  async function linkProvider(provider: "google" | "discord") {
+    setLink({ pending: true });
+    const { error } = await authClient.linkSocial({ provider, callbackURL: "/settings", errorCallbackURL: "/settings" });
+    // On success the browser is already on its way to the provider.
+    if (error) setLink({ error: error.message ?? "Couldn’t link that account. Please try again." });
+  }
+
+  async function unlinkProvider(accountId: string, label: string) {
+    if (!window.confirm(`Unlink ${label}? You won't be able to log in with it any more.`)) return;
+    setLink({ pending: true });
+    const { error } = await authClient.unlinkAccount({ accountId });
+    if (error) {
+      return setLink({
+        error:
+          error.code === "SESSION_NOT_FRESH"
+            ? "For your security, log out and log back in, then try again."
+            : (error.message ?? `Couldn’t unlink ${label}.`),
+      });
+    }
+    setLink({ ok: `${label} unlinked.` });
+    router.refresh();
+  }
 
   async function changePassword(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -75,18 +112,32 @@ export function AccountForms({
         <h2 id="login-heading">Login</h2>
         <dl className="facts">
           <div><dt>Email</dt><dd>{email}</dd></div>
-          <div><dt>Password</dt><dd>{hasPassword ? "Set" : "None (you log in with " + linked.map((p) => LABELS[p] ?? p).join(" or ") + ")"}</dd></div>
-          {linked.length > 0 && <div><dt>Linked</dt><dd>{linked.map((p) => LABELS[p] ?? p).join(", ")}</dd></div>}
+          <div><dt>Password</dt><dd>{hasPassword ? "Set" : "None (you log in with " + linkedNames.join(" or ") + ")"}</dd></div>
+          {linked.length > 0 && <div><dt>Linked</dt><dd>{linkedNames.join(", ")}</dd></div>}
         </dl>
-        {available.length > 0 && (
+        {available.includes("discord") && (
+          <p className="muted">
+            Link Discord and we&rsquo;ll ping you in our server&rsquo;s #new-world-records channel when you set a world record, or when someone beats yours.
+          </p>
+        )}
+        {linkedNames.includes("Discord") && (
+          <p className="muted">You get pinged in our Discord&rsquo;s #new-world-records channel when you set a world record, or when someone beats yours.</p>
+        )}
+        {(available.length > 0 || (canUnlink && linked.length > 0)) && (
           <div className="row wrap">
             {available.map((p) => (
-              <button key={p} type="button" className="btn-sm" onClick={() => authClient.linkSocial({ provider: p, callbackURL: "/settings" })}>
+              <button key={p} type="button" className="btn-sm" disabled={link.pending} onClick={() => linkProvider(p)}>
                 Link {LABELS[p]}
+              </button>
+            ))}
+            {canUnlink && linked.map((a, i) => (
+              <button key={a.id} type="button" className="btn-sm btn-ghost" disabled={link.pending} onClick={() => unlinkProvider(a.id, linkedNames[i])}>
+                Unlink {linkedNames[i]}
               </button>
             ))}
           </div>
         )}
+        <Feedback status={link} />
       </section>
 
       {hasPassword && (
