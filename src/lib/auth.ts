@@ -67,8 +67,16 @@ export const auth = betterAuth({
     },
   },
   socialProviders,
-  // Lets players imported from Base44 (no password) claim their account via Google/Discord.
-  account: { accountLinking: { enabled: true, trustedProviders: ["google", "discord"] } },
+  account: {
+    accountLinking: {
+      enabled: true,
+      // Lets players imported from Base44 (no password) claim their account via Google/Discord.
+      trustedProviders: ["google", "discord"],
+      // Many players use another email on Discord. This only covers linking from the settings page
+      // while logged in; logging in still never joins accounts whose emails differ.
+      allowDifferentEmails: true,
+    },
+  },
   user: {
     additionalFields: {
       // Chosen at sign-up; validated (and checked for uniqueness) by the hooks below.
