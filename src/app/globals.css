@@ -968,6 +968,9 @@ dialog[open] { animation: dialog-in 260ms var(--ease-out); }
   background: var(--surface-3);
   color: var(--text);
 }
+.mod-download { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem; }
+.mod-download label { flex: 0 1 11rem; }
+@media (max-width: 30rem) { .mod-download label, .mod-download .btn { flex: 1 1 100%; } }
 .rules-steps { display: grid; gap: 0.75rem; counter-reset: step; }
 .rules-steps li {
   counter-increment: step;

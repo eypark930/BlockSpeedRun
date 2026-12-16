@@ -1,21 +1,13 @@
-import { Download, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ModDownload } from "@/components/mod-download";
 
 export const metadata: Metadata = {
   title: "Timer mod",
   description: "Download the BlockSpeedRun Timer, a Fabric mod that times your Minecraft item speedruns in game.",
 };
 
-/*
- * The BlockSpeedRun Timer mod (github.com/eypark930/BlockSpeedRunMod). When a new version is
- * released, update MOD_VERSION and MINECRAFT_VERSION; the jar link follows the release's file name.
- */
-const MOD_VERSION = "1.3.1";
-const MINECRAFT_VERSION = "26.4";
 const REPO_URL = "https://github.com/eypark930/BlockSpeedRunMod";
-const JAR_URL = `${REPO_URL}/releases/download/v${MOD_VERSION}/blockspeedrun-timer-${MOD_VERSION}.jar`;
-const RELEASES_URL = `${REPO_URL}/releases`;
 const ISSUES_URL = `${REPO_URL}/issues`;
 
 const discordUrl = process.env.NEXT_PUBLIC_DISCORD_INVITE_URL;
@@ -30,37 +22,10 @@ export default function ModPage() {
           timer stops the moment the item lands in your inventory. It also shows each item&rsquo;s world record and
           leaderboard right in the game.
         </p>
-        <div className="row wrap">
-          <a className="btn btn-primary" href={JAR_URL}>
-            <Download aria-hidden size={16} /> Download v{MOD_VERSION}
-          </a>
-          <a className="btn btn-ghost" href={RELEASES_URL} target="_blank" rel="noreferrer">
-            All versions and source <ExternalLink aria-hidden size={14} />
-          </a>
-        </div>
-        <p className="faint">For Minecraft Java Edition {MINECRAFT_VERSION} with Fabric. Free and open source.</p>
       </section>
 
       <div className="rules-doc">
-        <section aria-labelledby="install-h">
-          <h2 id="install-h">Install</h2>
-          <ol className="rules-steps">
-            <li>
-              <strong>Install Fabric.</strong> Get the{" "}
-              <a className="link" href="https://fabricmc.net/use/" target="_blank" rel="noreferrer">Fabric installer</a>{" "}
-              and install Fabric Loader for Minecraft {MINECRAFT_VERSION}.
-            </li>
-            <li>
-              <strong>Add Fabric API.</strong> Download{" "}
-              <a className="link" href="https://modrinth.com/mod/fabric-api" target="_blank" rel="noreferrer">Fabric API</a>{" "}
-              for {MINECRAFT_VERSION}.
-            </li>
-            <li>
-              <strong>Add the mod.</strong> Put Fabric API and <code>blockspeedrun-timer-{MOD_VERSION}.jar</code> in your{" "}
-              <code>mods</code> folder, then start the Fabric profile in the launcher.
-            </li>
-          </ol>
-        </section>
+        <ModDownload repoUrl={REPO_URL} />
 
         <section aria-labelledby="use-h">
           <h2 id="use-h">How it works</h2>
