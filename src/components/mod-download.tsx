@@ -9,7 +9,7 @@ import { useState } from "react";
  * release's file name.
  */
 const BUILDS = [
-  { minecraft: "26.4", mod: "1.3.1", needsFabricApi: true },
+  { minecraft: "26.4", mod: "1.3.2", needsFabricApi: true },
   { minecraft: "26.3", mod: "1.3.1+26.3", needsFabricApi: true },
   { minecraft: "1.21.11", mod: "1.3.1+1.21.11", needsFabricApi: true },
   { minecraft: "1.21.3", mod: "1.3.1+1.21.3", needsFabricApi: true },
