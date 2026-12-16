@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronRight, Coins, Search, Trophy } from "lucide-react";
+import { CalendarDays, ChevronRight, CircleCheck, Coins, Search, Trophy, Users } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BiomePanorama } from "@/components/biome-panorama";
@@ -20,8 +20,10 @@ import {
   WEEKLY_BOUNTY,
   WEEKLY_SEED_TYPE,
   getWeeklyChallenge,
+  getWeeklyMinRuns,
   getWeekRuns,
   getWeeklyTopThree,
+  runsLabel,
   timeLeft,
   weekStart,
 } from "@/lib/weekly-challenge";
@@ -189,7 +191,7 @@ type TopRuns = Awaited<ReturnType<typeof getTopThree>>;
  * A challenge's three places, open ones included, so there's something to chase.
  * `leader` marks first place, e.g. as the world record.
  */
-function TopPlaces({ top, leader }: { top: TopRuns; leader: "wr" | "bounty" }) {
+function TopPlaces({ top, leader }: { top: TopRuns; leader: "wr" | "bounty" | "none" }) {
   const places = [0, 1, 2].map((i) => top[i] ?? null);
   return (
     <ol className="rows board daily-top">
@@ -310,20 +312,48 @@ function SubmitChallengeRun({ itemId, seedType }: { itemId: string; seedType: Se
 }
 
 /**
+ * The bounty's minimum: how many runs the item needs this week for the bounty to pay out, and how
+ * many it has so far.
+ */
+function MinimumRuns({ runs, minRuns }: { runs: number; minRuns: number }) {
+  const reached = runs >= minRuns;
+  const toGo = minRuns - runs;
+  return (
+    <div className={reached ? "weekly-min is-reached" : "weekly-min"}>
+      <p className="row">
+        {reached ? <CircleCheck aria-hidden size={18} /> : <Users aria-hidden size={18} />}
+        <span>
+          <strong>{reached ? "Minimum reached." : `Needs at least ${runsLabel(minRuns)} this week to pay out.`}</strong>{" "}
+          {reached
+            ? `${runsLabel(runs)} this week, so the bounty will be paid.`
+            : runs === 0
+              ? "No runs yet this week."
+              : `${runsLabel(runs)} this week so far, ${toGo} more needed.`}
+        </span>
+      </p>
+      <progress max={minRuns} value={Math.min(runs, minRuns)} aria-label={`${runs} of ${runsLabel(minRuns)} needed for the bounty`} />
+    </div>
+  );
+}
+
+/**
  * This week's challenge and its bounty. Shows only in weeks an admin has scheduled. Its curve
- * counts the runs submitted this week, though older runs can still win the bounty.
+ * counts the runs submitted this week, though older runs can still win the bounty. The bounty
+ * pays out only if the item gets the minimum number of runs this week.
  */
 async function WeeklyChallenge() {
   const challenge = await getWeeklyChallenge();
   if (!challenge) return null;
   const { item, week } = challenge;
   const seedType = WEEKLY_SEED_TYPE;
-  const [top, records, weekRuns, viewer] = await Promise.all([
+  const [top, records, weekRuns, viewer, minRuns] = await Promise.all([
     getWeeklyTopThree(week, item.id),
     getBlockWorldRecords(item.id),
     getWeekRuns(week, item.id),
     getCurrentUser(),
+    getWeeklyMinRuns(),
   ]);
+  const reached = weekRuns.length >= minRuns;
   return (
     <section id="weekly" className="daily weekly" aria-labelledby="weekly-title">
       <div className="row wrap spread">
@@ -333,16 +363,19 @@ async function WeeklyChallenge() {
       <div className="weekly-bounty">
         <p className="weekly-prize"><strong>{WEEKLY_BOUNTY} bounty</strong> for the fastest time</p>
         <p className="weekly-left"><span className="time">{timeLeft(week)}</span> left</p>
+        <MinimumRuns runs={weekRuns.length} minRuns={minRuns} />
         <p className="faint">
-          Goes to whoever holds the fastest verified Random Seed run on this item when the week ends. Runs from
-          before this week count too, and a tie goes to whoever submitted first.
+          Goes to whoever holds the fastest verified Random Seed run on this item when the week ends, as long as the
+          item gets at least {runsLabel(minRuns)} this week. Each player&rsquo;s best run counts once toward the{" "}
+          {minRuns}, and only runs submitted this week count. Older runs can still win, and a tie goes to whoever
+          submitted first.
         </p>
       </div>
       <div className="daily-body">
         <ChallengeItem item={item} seedType={seedType} linkLabel="View leaderboard" records={records} when="This week" />
         <div className="stack-sm">
           <h3 className="daily-top-title">Fastest runs</h3>
-          <TopPlaces top={top} leader="bounty" />
+          <TopPlaces top={top} leader={reached ? "bounty" : "none"} />
           <SubmitChallengeRun itemId={item.id} seedType={seedType} />
         </div>
       </div>

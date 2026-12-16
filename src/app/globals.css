@@ -787,6 +787,32 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
 .weekly-prize { color: var(--text); font-size: 1.15rem; font-weight: 700; }
 .weekly-prize strong { color: var(--gold); font-size: 1.8rem; font-weight: 800; margin-right: 0.25rem; }
 .weekly-bounty .faint { grid-column: 1 / -1; color: var(--text-muted); }
+/* The bounty's minimum number of runs, with how far the week has got toward it. */
+.weekly-min {
+  --meter: var(--gold);
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+  margin-top: 0.25rem;
+  border-top: 2px solid rgb(240 192 80 / 0.35);
+  color: var(--text);
+}
+.weekly-min.is-reached { --meter: var(--grass); }
+.weekly-min .row { align-items: flex-start; flex-wrap: nowrap; gap: 0.5rem; }
+.weekly-min svg { flex: none; margin-top: 0.15rem; color: var(--meter); }
+.weekly-min strong { color: var(--meter); }
+.weekly-min progress {
+  appearance: none;
+  width: 100%;
+  height: 0.6rem;
+  border: 0;
+  background: var(--block-dark);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.weekly-min progress::-webkit-progress-bar { background: var(--block-dark); }
+.weekly-min progress::-webkit-progress-value { background: var(--meter); }
+.weekly-min progress::-moz-progress-bar { background: var(--meter); }
 @media (min-width: 40rem) {
   .weekly-bounty { grid-template-columns: 1fr auto; align-items: center; }
 }

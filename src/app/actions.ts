@@ -37,7 +37,7 @@ import { saveImage } from "@/lib/storage";
 import { toMs } from "@/lib/time";
 import { usernameError } from "@/lib/username";
 import { isHttpUrl } from "@/lib/video";
-import { weekStart } from "@/lib/weekly-challenge";
+import { MAX_WEEKLY_MIN_RUNS, WEEKLY_MIN_RUNS_KEY, weekStart } from "@/lib/weekly-challenge";
 
 export type FormState = { error?: string; ok?: boolean } | undefined;
 
@@ -708,6 +708,28 @@ export async function clearWeeklyChallenge(week: string) {
   if (!isWeekStart(week) || week < weekStart()) return;
   await db.delete(weeklyChallenge).where(eq(weeklyChallenge.week, week));
   refreshSite();
+}
+
+const weeklyMinRunsSchema = z.object({
+  minRuns: z.coerce
+    .number({ error: "Enter a number of runs." })
+    .int("Enter a whole number of runs.")
+    .min(1, "The minimum has to be at least 1 run.")
+    .max(MAX_WEEKLY_MIN_RUNS, `The minimum can be at most ${MAX_WEEKLY_MIN_RUNS} runs.`),
+});
+
+/** Sets how many runs a week's item needs for the bounty to pay out. Applies to every week. */
+export async function saveWeeklyMinRuns(_: FormState, formData: FormData): Promise<FormState> {
+  await requireAdmin();
+  const parsed = weeklyMinRunsSchema.safeParse(fields(formData));
+  if (!parsed.success) return { error: firstError(parsed.error) };
+  const value = String(parsed.data.minRuns);
+  await db
+    .insert(setting)
+    .values({ key: WEEKLY_MIN_RUNS_KEY, value })
+    .onConflictDoUpdate({ target: setting.key, set: { value, updatedAt: new Date() } });
+  refreshSite();
+  return { ok: true };
 }
 
 // ---------- Admin: site copy ----------
