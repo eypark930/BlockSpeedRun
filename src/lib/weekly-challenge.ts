@@ -4,17 +4,37 @@ import { cache } from "react";
 import { db } from "@/db";
 import { block, weeklyChallenge, type SeedType } from "@/db/schema";
 import { getRunsBetween, getTopThree, itemColumns, utcDate, type DailyItem } from "@/lib/daily-challenge";
+import { getSetting } from "@/lib/queries";
 
 /*
  * The home page's weekly challenge. A week runs from Monday 00:00 UTC to the next Monday 00:00 UTC.
  * The bounty goes to the fastest verified Random Seed run on the item when the week ends, however
- * long ago it was submitted. Admins schedule weeks (Manage → Weekly); a week without an item has
- * no challenge.
+ * long ago it was submitted, but only if the item got enough runs that week (getWeeklyMinRuns).
+ * Admins schedule weeks and set that minimum (Manage → Weekly); a week without an item has no
+ * challenge.
  */
 
 /** Shown on the site. Paying the winner happens outside it. */
 export const WEEKLY_BOUNTY = "$10";
 export const WEEKLY_SEED_TYPE: SeedType = "random";
+
+/** The `setting` row that holds the bounty's minimum number of runs. */
+export const WEEKLY_MIN_RUNS_KEY = "weekly_min_runs";
+/** The minimum until an admin changes it. */
+export const DEFAULT_WEEKLY_MIN_RUNS = 10;
+export const MAX_WEEKLY_MIN_RUNS = 1000;
+
+/**
+ * How many runs the week's item needs, submitted that week, for the bounty to pay out. Each
+ * player's best run counts once, the same runs getWeekRuns returns. One number for every week.
+ */
+export const getWeeklyMinRuns = cache(async () => {
+  const n = Number(await getSetting(WEEKLY_MIN_RUNS_KEY));
+  return Number.isInteger(n) && n >= 1 && n <= MAX_WEEKLY_MIN_RUNS ? n : DEFAULT_WEEKLY_MIN_RUNS;
+});
+
+/** "1 run", "10 runs". */
+export const runsLabel = (n: number) => `${n} ${n === 1 ? "run" : "runs"}`;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
