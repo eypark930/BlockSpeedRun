@@ -22,6 +22,12 @@ function describe(type: NotificationType, blockName: string | null, timeMs: numb
       return `rejected your run${on}. Open it to see why.`;
     case "run_restored":
       return `reviewed your run${on} and put it back on the leaderboard`;
+    case "challenge_beaten":
+      return `beat your challenge${on}${timeMs != null ? ` with ${formatTime(timeMs)}` : ""}`;
+    case "challenge_answered":
+      return `took on your challenge${on}${timeMs != null ? ` and got ${formatTime(timeMs)}` : ""}`;
+    case "recruit_run":
+      return `joined through your link and submitted their first run${on}`;
   }
 }
 

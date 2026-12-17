@@ -97,6 +97,9 @@ export const NOTIFICATION_TYPES = [
   "record_beaten", // someone took a world record you held
   "run_rejected", // an admin rejected your run
   "run_restored", // an admin cleared the reports on your run
+  "challenge_beaten", // someone opened your challenge link and beat your time
+  "challenge_answered", // someone opened your challenge link and submitted a slower run
+  "recruit_run", // someone who signed up through your link submitted their first run
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -114,6 +117,24 @@ export const notification = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [index("notification_user_idx").on(t.userId, t.createdAt)],
+);
+
+// Who brought a player here: set at sign-up when they came through an invite or challenge link.
+// See src/lib/referrals.ts for when a recruit counts toward the Recruiter badge.
+export const referral = sqliteTable(
+  "referral",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    referrerId: text("referrer_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    // When the recruit first submitted a run. Kept here because a faster run replaces the old row.
+    firstRunAt: integer("first_run_at", { mode: "timestamp_ms" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("referral_referrer_idx").on(t.referrerId, t.createdAt)],
 );
 
 export const comment = sqliteTable(

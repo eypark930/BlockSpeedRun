@@ -34,7 +34,7 @@ export function NotificationBell({ items }: { items: NotificationItem[] }) {
       </summary>
       <div className="menu-panel">
         {items.length === 0 ? (
-          <p className="empty">No notifications yet. Follow players to hear about their new runs, and we’ll tell you when someone comments on yours or takes your record.</p>
+          <p className="empty">No notifications yet. Follow players to hear about their new runs, and we’ll tell you when someone comments on yours, takes your record or answers your challenge.</p>
         ) : (
           <ul>
             {items.map((n) => (

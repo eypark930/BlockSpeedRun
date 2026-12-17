@@ -22,7 +22,7 @@ function LoginFormInner({ socialProviders }: { socialProviders: (keyof typeof LA
   const rawNext = params.get("next") ?? "/";
   // Only allow same-site redirects after login.
   const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
-  const [mode, setMode] = useState<"signIn" | "signUp">("signIn");
+  const [mode, setMode] = useState<"signIn" | "signUp">(params.get("signup") ? "signUp" : "signIn");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 

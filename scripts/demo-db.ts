@@ -8,7 +8,7 @@
  *   npm run db:snapshot      writes data/demo.db from the local database, without any accounts
  *
  * The repository is public, so the snapshot keeps only public data: categories, items, runs and
- * site settings. Accounts, sessions, follows, comments, reports and notifications are removed, and
+ * site settings. Accounts, sessions, follows, referrals, comments, reports and notifications are removed, and
  * runs are detached from accounts (their player names stay).
  * Only a local SQLite DATABASE_URL (file:...) is touched; a remote libSQL/Turso database is left alone.
  */
@@ -21,7 +21,7 @@ const url = process.env.DATABASE_URL ?? "file:./data/local.db";
 const local = url.startsWith("file:") ? path.resolve(url.slice("file:".length)) : null;
 
 /** Tables holding accounts or what people did with them; emptied in the snapshot. */
-const PRIVATE_TABLES = ["notification", "report", "comment", "follow", "session", "account", "verification", "user"];
+const PRIVATE_TABLES = ["notification", "referral", "report", "comment", "follow", "session", "account", "verification", "user"];
 
 function ensure() {
   if (!local) return console.log("Database: remote DATABASE_URL, demo database not used.");

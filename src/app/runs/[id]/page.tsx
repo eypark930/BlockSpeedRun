@@ -8,10 +8,12 @@ import { addComment, deleteComment, deleteRun, reportRun, reviewRun, setRunStatu
 import { ActionForm, ConfirmButton } from "@/components/action-form";
 import { BlockImage } from "@/components/block-image";
 import { CompareCurve, type CurveRunner } from "@/components/compare-curve";
+import { ShareButtons } from "@/components/share-buttons";
 import { getRunsBetween } from "@/lib/daily-challenge";
 import { getComments, getReportsForRuns, getRun, getRunRank, hasReported } from "@/lib/queries";
 import { playerHref } from "@/lib/player-link";
 import { displayName, getCurrentUser } from "@/lib/session";
+import { challengePath } from "@/lib/share-links";
 import { formatDate, formatTime } from "@/lib/time";
 import { isHttpUrl, videoEmbed } from "@/lib/video";
 
@@ -70,6 +72,8 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
       })),
     { runId: run.id, timeMs: run.timeMs, name: displayName(player, run.playerName), you: true },
   ];
+  // A challenge is always about the player's best, which an older run may no longer be.
+  const bestMs = bests.find((r) => r.user_id !== null && r.user_id === run.userId)?.time_ms ?? run.timeMs;
   const embed = videoEmbed(run.videoUrl, (await headers()).get("host") ?? undefined);
   const seedLabel = run.seedType === "random" ? "Random Seed" : "Set Seed";
   const boardHref = `/blocks/${block.id}${run.seedType === "set" ? "?seed=set" : ""}`;
@@ -120,6 +124,20 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
             <p>You don&rsquo;t need to do anything. If the run follows the rules, an admin will put it back.</p>
           )}
         </div>
+      )}
+
+      {isOwner && run.status === "verified" && (
+        <section className="panel stack" aria-labelledby="challenge-heading">
+          <h2 id="challenge-heading">Challenge a friend to beat {formatTime(bestMs)}</h2>
+          <p className="muted">
+            Send them this link and we&rsquo;ll tell you when they submit a run. If they&rsquo;re new here, they count toward
+            your <Link className="link" href="/invite">Recruiter badge</Link>.
+          </p>
+          <ShareButtons
+            path={challengePath(me!.id, block.id, run.seedType)}
+            text={`I got ${block.name} in ${formatTime(bestMs)} in Minecraft. Can you beat it?`}
+          />
+        </section>
       )}
 
       <div className="run-layout">

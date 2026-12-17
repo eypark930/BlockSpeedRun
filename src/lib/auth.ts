@@ -7,6 +7,8 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { sendEmail } from "./email";
+import { recordReferral } from "./referrals";
+import { REFERRER_COOKIE } from "./share-links";
 import { usernameError } from "./username";
 
 const socialProviders: Parameters<typeof betterAuth>[0]["socialProviders"] = {};
@@ -108,6 +110,11 @@ export const auth = betterAuth({
       create: {
         async before(data) {
           await checkUsername((data as { username?: unknown }).username);
+        },
+        // Credits whoever's link brought them. Accounts an admin makes aren't anyone's recruits.
+        async after(created, ctx) {
+          const referrerId = ctx?.path?.startsWith("/admin/") ? null : ctx?.getCookie(REFERRER_COOKIE);
+          if (referrerId) await recordReferral(created.id, referrerId);
         },
       },
       update: {
