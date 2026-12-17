@@ -6,8 +6,10 @@ import { Suspense } from "react";
 import { toggleFollow } from "@/app/actions";
 import { BlockImage } from "@/components/block-image";
 import { PlayerCurve } from "@/components/player-curve";
+import { RecruiterBadge } from "@/components/recruiter-badge";
 import { RunTime } from "@/components/run-time";
 import { getPlayerStandings, getUserProfile, isFollowing, listConnections, listHiddenRuns } from "@/lib/queries";
+import { countRecruits } from "@/lib/referrals";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { formatDate } from "@/lib/time";
 
@@ -39,11 +41,12 @@ async function Profile({ params, searchParams }: PageProps<"/profile/[id]">) {
   if (!profile) notFound();
   const { user, runs, worldRecordRunIds, followers, following } = profile;
   const isMe = me?.id === user.id;
-  const [followingThem, connections, hiddenRuns, standings] = await Promise.all([
+  const [followingThem, connections, hiddenRuns, standings, recruits] = await Promise.all([
     me && !isMe ? isFollowing(me.id, user.id) : false,
     tab === "runs" ? [] : listConnections(user.id, tab),
     isMe ? listHiddenRuns(user.id) : [],
     tab === "runs" && runs.length > 0 ? getPlayerStandings() : [],
+    countRecruits(user.id),
   ]);
   const isAdminViewer = me?.role === "admin";
   const name = displayName(user);
@@ -70,9 +73,11 @@ async function Profile({ params, searchParams }: PageProps<"/profile/[id]">) {
           <div className="row wrap">
             {user.role === "admin" && <span className="badge badge-grass">Admin</span>}
             {user.banned && <span className="badge badge-danger">Banned</span>}
+            {recruits > 0 && <RecruiterBadge count={recruits} />}
             <span className="faint">Joined {formatDate(user.createdAt)}</span>
           </div>
         </div>
+        {isMe && <Link className="btn" href="/invite">Invite friends</Link>}
         {isMe && <Link className="btn" href="/profile/edit">Edit profile</Link>}
         {isAdminViewer && !isMe && <Link className="btn btn-ghost" href={`/admin/users?q=${encodeURIComponent(user.username ?? user.name)}`}>Manage user</Link>}
         {me && !isMe && (

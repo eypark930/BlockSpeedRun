@@ -43,6 +43,13 @@
       "when": 1797225494488,
       "tag": "0005_weekly_challenge",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797542805744,
+      "tag": "0006_referrals",
+      "breakpoints": true
     }
   ]
 }

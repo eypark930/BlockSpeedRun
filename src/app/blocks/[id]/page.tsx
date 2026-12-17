@@ -11,6 +11,7 @@ import { RunTime } from "@/components/run-time";
 import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
 import { getBlock, getBlockLeaderboard, getBlockWorldRecords } from "@/lib/queries";
 import { playerHref } from "@/lib/player-link";
+import { getOpenChallenge } from "@/lib/referrals";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { formatDate, formatTime } from "@/lib/time";
 
@@ -47,6 +48,10 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
   ]);
   if (!b) notFound();
   const wr = records[seedType];
+  // The friend's challenge that brought them here, until they've beaten it.
+  const challenge = await getOpenChallenge(b.id, seedType, me?.id);
+  const myBest = me ? runs.find(({ run }) => run.userId === me.id)?.run.timeMs : undefined;
+  const toBeat = challenge && (myBest === undefined || myBest >= challenge.run.timeMs) ? challenge : null;
   const seedLabel = seedType === "random" ? "Random Seed" : "Set Seed";
   // Each player's best run, for the "how you compare" curve. The leaderboard is fastest first,
   // so a player's first run in it is their best (players without an account go by their name).
@@ -105,6 +110,13 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
           )}
         </header>
       </div>
+
+      {toBeat && (
+        <p className="panel">
+          <Link className="player" href={`/profile/${toBeat.player.id}`}>{displayName(toBeat.player)}</Link> challenged you to beat{" "}
+          <Link className="link" href={`/runs/${toBeat.run.id}`}>{formatTime(toBeat.run.timeMs)}</Link> on {seedLabel}.
+        </p>
+      )}
 
       <div className="row wrap spread">
         <SeedTabs basePath={`/blocks/${b.id}`} current={seedType} />

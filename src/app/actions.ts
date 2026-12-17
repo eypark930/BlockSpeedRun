@@ -2,7 +2,7 @@
 
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
@@ -24,6 +24,7 @@ import {
   weeklyChallenge,
   type NotificationType,
   type RunStatus,
+  type SeedType,
 } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { DATE_PATTERN, utcDate } from "@/lib/daily-challenge";
@@ -33,6 +34,8 @@ import { displayName, getCurrentUser, requireAdmin, type CurrentUser } from "@/l
 import { blockArt } from "@/lib/sprites";
 import { accountLabel, applyTransfer, findAccount } from "@/lib/transfer-runs";
 import { rateLimitError } from "@/lib/rate-limit";
+import { getOpenChallenge, markFirstRun } from "@/lib/referrals";
+import { CHALLENGE_COOKIE } from "@/lib/share-links";
 import { saveImage } from "@/lib/storage";
 import { toMs } from "@/lib/time";
 import { usernameError } from "@/lib/username";
@@ -109,6 +112,7 @@ function parseRunFields(formData: FormData) {
 /**
  * When a run becomes the world record on its board, tells the previous holder on the site and
  * announces it in Discord. `before` is the record just before the run was submitted or edited.
+ * Returns the previous holder's id if they were told.
  */
 async function reportNewRecord(before: Awaited<ReturnType<typeof getWorldRecordHolder>>, runId: string, actorId: string) {
   const [newRun] = await db
@@ -117,14 +121,43 @@ async function reportNewRecord(before: Awaited<ReturnType<typeof getWorldRecordH
     .where(eq(run.id, runId))
     .limit(1);
   // Correcting the time of a run that already was the record isn't a new record.
-  if (!newRun || before?.id === runId || (before && newRun.timeMs >= before.timeMs)) return;
+  if (!newRun || before?.id === runId || (before && newRun.timeMs >= before.timeMs)) return null;
   const now = await getWorldRecordHolder(newRun.blockId, newRun.seedType);
-  if (now?.id !== runId) return;
-  if (before?.userId && before.userId !== actorId) {
-    await notify([{ userId: before.userId, type: "record_beaten", actorId, runId }]);
-  }
+  if (now?.id !== runId) return null;
+  const told = before?.userId && before.userId !== actorId ? before.userId : null;
+  if (told) await notify([{ userId: told, type: "record_beaten", actorId, runId }]);
   // Once the page has been sent, so the player isn't kept waiting on Discord.
   after(() => announceWorldRecord(newRun, before));
+  return told;
+}
+
+/**
+ * Tells players whose links led to a run: the one whose challenge it answers, and the one who
+ * recruited the runner if it's their first. Returns the ids of everyone told.
+ */
+async function reportSharedLinks(
+  me: CurrentUser,
+  newRun: { id: string; blockId: string; seedType: SeedType; timeMs: number },
+  formerHolder: string | null,
+) {
+  const [challenge, recruiterId] = await Promise.all([
+    getOpenChallenge(newRun.blockId, newRun.seedType, me.id),
+    markFirstRun(me.id),
+  ]);
+  const about = { actorId: me.id, runId: newRun.id };
+  const rows: Parameters<typeof notify>[0] = [];
+  if (challenge) {
+    const beaten = newRun.timeMs < challenge.run.timeMs;
+    // Losing a world record already says their time was beaten.
+    if (challenge.player.id !== formerHolder) {
+      rows.push({ userId: challenge.player.id, type: beaten ? "challenge_beaten" : "challenge_answered", ...about });
+    }
+    // Until it's beaten the challenge stays open, so a faster run later still reaches them.
+    if (beaten) (await cookies()).delete(CHALLENGE_COOKIE);
+  }
+  if (recruiterId) rows.push({ userId: recruiterId, type: "recruit_run", ...about });
+  await notify(rows);
+  return rows.map((r) => r.userId);
 }
 
 /** The player's verified runs on one board (item + seed type), fastest first. */
@@ -179,9 +212,11 @@ export async function submitRun(_: FormState, formData: FormData): Promise<FormS
     .returning({ id: run.id });
   await removeSlowerRuns(me.id, blockId, values.seedType, created.id, values.timeMs);
 
-  const followerIds = await getFollowerIds(me.id);
+  const formerHolder = await reportNewRecord(recordBefore, created.id, me.id);
+  const told = await reportSharedLinks(me, { id: created.id, blockId, ...values }, formerHolder);
+  // Followers who just heard about this run through their own link don't need to hear it twice.
+  const followerIds = (await getFollowerIds(me.id)).filter((id) => !told.includes(id));
   await notify(followerIds.map((userId) => ({ userId, type: "new_run" as const, actorId: me.id, runId: created.id })));
-  await reportNewRecord(recordBefore, created.id, me.id);
 
   refreshSite();
   redirect(`/runs/${created.id}?submitted=1`);
