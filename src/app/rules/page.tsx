@@ -80,9 +80,21 @@ export default function RulesPage() {
         <section id="timing" aria-labelledby="timing-h">
           <h2 id="timing-h">3. Timing</h2>
           <ul>
-            <li><strong>Start:</strong> your first input in the new world: the first frame you move, look around, or press a key or mouse button in the game. Time before that doesn&rsquo;t count, so you can wait for the world to finish loading. Typing in chat, F3 and the pause menu don&rsquo;t start the clock.</li>
+            <li><strong>Start, Random Seed:</strong> when the world loads, meaning the first frame you see the world after the loading screen. Time you spend standing still counts.</li>
+            <li><strong>Start, Set Seed:</strong> your first input in the new world. That means any movement (even if you didn&rsquo;t cause it), turning the camera, opening your inventory, switching hotbar slots, sneaking, jumping or clicking the mouse. Time before that doesn&rsquo;t count. Typing in chat, F3 and the pause menu don&rsquo;t start the clock.</li>
             <li><strong>End:</strong> the first frame the item is in your inventory or hotbar. Crafted items count when you take them out of the result slot. An item in a chest or furnace doesn&rsquo;t count until you pick it up.</li>
+            <li>
+              If a run is retimed from the video, moderators decide which of these marks the end:
+              <ul>
+                <li>the first frame the item shows in your inventory or hotbar</li>
+                <li>the frame before the recipe notification the item unlocks</li>
+                <li>the first frame the item disappears as you pick it up</li>
+                <li>the first frame the subtitles say an item was picked up</li>
+                <li>the first frame of the item pickup sound</li>
+              </ul>
+            </li>
             <li>Use in-game time (IGT) from the SpeedRunIGT mod or the <Link className="link" href="/mod">BlockSpeedRun Timer</Link> if you have one. Otherwise use real time (RTA) read from your video. Say which one you used in the notes.</li>
+            <li>The BlockSpeedRun Timer starts at your first input. For Random Seed runs, add the time between the world loading and that input, or time the run from your video.</li>
             <li>With RTA the clock keeps running while the game is paused. With IGT, pauses aren&rsquo;t counted, but don&rsquo;t pause to plan or look around. Runs that abuse pausing get retimed with RTA.</li>
             <li>Enter the time down to the millisecond if you can. Moderators may retime a run from the video.</li>
           </ul>
