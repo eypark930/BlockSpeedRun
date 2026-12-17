@@ -31,7 +31,8 @@ export default function ModPage() {
           <h2 id="use-h">How it works</h2>
           <ul>
             <li>On the title screen, click <em>BlockSpeedRun</em> (or press <strong>B</strong> in game) and pick the item you want to race for.</li>
-            <li>Create a new world. The timer waits at 0.000 until your first move: <strong>IGT</strong> and <strong>RTA</strong> both start the moment you move, look around or press a key in the world. IGT stops while the game is paused.</li>
+            <li>Create a new world. If you leave the seed box empty (Random Seed), the timer starts when the world loads. If you type a seed (Set Seed), it waits at 0.000 until you move, look around or press a key in the world.</li>
+            <li>The timer shows both <strong>IGT</strong> and <strong>RTA</strong>. IGT stops while the game is paused. See the <Link className="link" href="/rules#timing">timing rules</Link> for which one to submit.</li>
             <li>The timer stops the moment the item is in your inventory, and chat shows your times with a link to submit the run here.</li>
             <li>
               The mod never uploads anything. You still record your run and{" "}
