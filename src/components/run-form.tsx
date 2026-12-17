@@ -49,7 +49,7 @@ export function RunForm({
           <label>Seconds<input type="number" name="seconds" min={0} max={59} inputMode="numeric" placeholder="0" defaultValue={t.s} /></label>
           <label>Milliseconds<input type="number" name="milliseconds" min={0} max={999} inputMode="numeric" placeholder="000" defaultValue={t.ms} /></label>
         </div>
-        <small className="faint">Time from the moment the world loads until the item is in your inventory.</small>
+        <small className="faint">Random Seed: time from when the world loads. Set Seed: time from your first input. Both end when the item is in your inventory.</small>
       </fieldset>
       <div className="form-grid">
         <label>
