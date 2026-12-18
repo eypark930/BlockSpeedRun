@@ -9,15 +9,15 @@ import { useState } from "react";
  * release's file name.
  */
 const BUILDS = [
-  { minecraft: "26.4", mod: "1.4.0", needsFabricApi: true },
-  { minecraft: "26.3", mod: "1.4.0+26.3", needsFabricApi: true },
-  { minecraft: "1.21.11", mod: "1.4.0+1.21.11", needsFabricApi: true },
-  { minecraft: "1.21.3", mod: "1.4.0+1.21.3", needsFabricApi: true },
-  { minecraft: "1.21.1", mod: "1.4.0+1.21.1", needsFabricApi: true },
-  { minecraft: "1.20.1", mod: "1.4.0+1.20.1", needsFabricApi: true },
+  { minecraft: "26.4", mod: "1.4.1", needsFabricApi: true },
+  { minecraft: "26.3", mod: "1.4.1+26.3", needsFabricApi: true },
+  { minecraft: "1.21.11", mod: "1.4.1+1.21.11", needsFabricApi: true },
+  { minecraft: "1.21.3", mod: "1.4.1+1.21.3", needsFabricApi: true },
+  { minecraft: "1.21.1", mod: "1.4.1+1.21.1", needsFabricApi: true },
+  { minecraft: "1.20.1", mod: "1.4.1+1.20.1", needsFabricApi: true },
   // The parts of Fabric API these use are inside the jar.
-  { minecraft: "1.16.5", mod: "1.4.0+1.16.5", needsFabricApi: false },
-  { minecraft: "1.16.1", mod: "1.4.0+1.16.1", needsFabricApi: false },
+  { minecraft: "1.16.5", mod: "1.4.1+1.16.5", needsFabricApi: false },
+  { minecraft: "1.16.1", mod: "1.4.1+1.16.1", needsFabricApi: false },
 ];
 
 const jarName = (mod: string) => `blockspeedrun-timer-${mod}.jar`;
