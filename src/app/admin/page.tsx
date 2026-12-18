@@ -5,16 +5,16 @@ import { Suspense } from "react";
 import { bulkReview, deleteRun, setRunStatus } from "@/app/actions";
 import { ActionForm, ConfirmButton } from "@/components/action-form";
 import { BlockImage } from "@/components/block-image";
-import { RUN_STATUSES, type RunStatus } from "@/db/schema";
+import { REVIEW_STATUSES, type RunStatus } from "@/db/schema";
 import { getAdminStats, getReportsForRuns, searchRunsForAdmin } from "@/lib/queries";
 import { displayName, requireAdmin } from "@/lib/session";
 import { formatDate, formatTime } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Manage runs" };
 
-const FILTERS = ["flagged", "verified", "rejected", "all"] as const;
+const FILTERS = ["flagged", "verified", "obsolete", "rejected", "all"] as const;
 type Filter = (typeof FILTERS)[number];
-const LABEL: Record<Filter, string> = { flagged: "Reported", verified: "Live", rejected: "Rejected", all: "All" };
+const LABEL: Record<Filter, string> = { flagged: "Reported", verified: "Live", obsolete: "Obsolete", rejected: "Rejected", all: "All" };
 
 export default function AdminRunsPage({ searchParams }: PageProps<"/admin">) {
   return (
@@ -121,7 +121,8 @@ async function RunQueue({ searchParams }: Pick<PageProps<"/admin">, "searchParam
                     <td>{formatDate(run.createdAt)}</td>
                     <td>
                       <span className="row">
-                        {RUN_STATUSES.filter((s) => s !== run.status).map((s) => (
+                        {/* An obsolete run is already off the board; "Verify" would only make it obsolete again. */}
+                        {REVIEW_STATUSES.filter((s) => s !== run.status && !(s === "verified" && run.status === "obsolete")).map((s) => (
                           <form key={s} action={setRunStatus.bind(null, run.id, s)}>
                             <button className="btn-sm">{s === "verified" ? "Verify" : s === "flagged" ? "Flag" : "Reject"}</button>
                           </form>

@@ -6,6 +6,7 @@
 import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { db } from "../db";
 import { block, run, user } from "../db/schema";
+import { settleObsoleteRuns } from "./obsolete-runs";
 
 export type TransferAccount = { id: string; name: string; username: string | null; email: string };
 
@@ -61,6 +62,8 @@ export async function applyTransfer(playerName: string, account: TransferAccount
     .set({ userId: account.id, playerName: accountLabel(account) })
     .where(unclaimed(playerName))
     .returning({ id: run.id });
+  // The account may already have runs on the same boards: only the fastest of each stays live.
+  if (moved.length) await settleObsoleteRuns();
   return moved.length;
 }
 

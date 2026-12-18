@@ -516,6 +516,8 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
 }
 .item-tile a:focus-visible,
 .rank-row a:focus-visible { outline: none; }
+/* A run the player has since beaten: kept on their profile, dimmed so their bests stand out. */
+.rank-row.is-obsolete .time { color: var(--text-muted); }
 
 .item-tile .slot,
 .rank-row .slot {

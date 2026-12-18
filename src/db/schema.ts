@@ -14,7 +14,15 @@ const createdAt = () =>
 export const SEED_TYPES = ["random", "set"] as const;
 export type SeedType = (typeof SEED_TYPES)[number];
 
-export const RUN_STATUSES = ["verified", "flagged", "rejected"] as const;
+/** What an admin can set a run to. */
+export const REVIEW_STATUSES = ["verified", "flagged", "rejected"] as const;
+export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
+/**
+ * "obsolete": a verified run that the same player has since beaten on the same item and seed type.
+ * It's off the leaderboards but stays on their profile, in case the faster run is ever rejected
+ * (see src/lib/obsolete-runs.ts).
+ */
+export const RUN_STATUSES = [...REVIEW_STATUSES, "obsolete"] as const;
 export type RunStatus = (typeof RUN_STATUSES)[number];
 
 export const category = sqliteTable("category", {
@@ -54,7 +62,8 @@ export const run = sqliteTable(
     seed: text("seed"),
     seedType: text("seed_type", { enum: SEED_TYPES }).notNull().default("random"),
     notes: text("notes"),
-    // Runs publish as verified straight away; reports flag them for admin review.
+    // Runs publish as verified straight away; reports flag them for admin review. A player's
+    // slower runs on the same board are "obsolete".
     status: text("status", { enum: RUN_STATUSES }).notNull().default("verified"),
     reportCount: integer("report_count").notNull().default(0),
     // Set when an admin verifies or rejects a run; the note tells the runner why it was rejected.

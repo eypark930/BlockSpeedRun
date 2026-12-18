@@ -50,6 +50,13 @@
       "when": 1797542805744,
       "tag": "0006_referrals",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797554165780,
+      "tag": "0007_obsolete_runs",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BlockImage } from "@/components/block-image";
+import { ObsoleteRuns } from "@/components/obsolete-runs";
 import { PlayerCurve } from "@/components/player-curve";
 import { RunTime } from "@/components/run-time";
 import { getNamedPlayerProfile, getPlayerStandings } from "@/lib/queries";
@@ -39,7 +40,7 @@ export default function NamedPlayerPage(props: PageProps<"/players/[name]">) {
 async function NamedPlayer({ params }: Pick<PageProps<"/players/[name]">, "params">) {
   const [profile, standings] = await Promise.all([getNamedPlayerProfile(decodeName((await params).name)), getPlayerStandings()]);
   if (!profile) notFound();
-  const { name, runs, worldRecordRunIds } = profile;
+  const { name, runs, obsoleteRuns, worldRecordRunIds } = profile;
 
   // Personal best per item and seed type.
   const bests = new Map<string, (typeof runs)[number]>();
@@ -100,6 +101,8 @@ async function NamedPlayer({ params }: Pick<PageProps<"/players/[name]">, "param
           ))}
         </ul>
       </section>
+
+      <ObsoleteRuns runs={obsoleteRuns} own={false} />
     </div>
   );
 }

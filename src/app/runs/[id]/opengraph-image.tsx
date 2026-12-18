@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const row = await getRun((await params).id);
-  // Reported and rejected runs are hidden from leaderboards, so they get no picture either.
+  // Reported, rejected and obsolete runs are off the leaderboards, so they get no picture either.
   if (!row || row.run.status !== "verified") return new Response("Not found", { status: 404 });
   const { run, block, player } = row;
   const rank = await getRunRank(run);

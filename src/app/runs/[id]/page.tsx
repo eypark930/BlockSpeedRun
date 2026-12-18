@@ -10,7 +10,7 @@ import { BlockImage } from "@/components/block-image";
 import { CompareCurve, type CurveRunner } from "@/components/compare-curve";
 import { ShareButtons } from "@/components/share-buttons";
 import { getRunsBetween } from "@/lib/daily-challenge";
-import { getComments, getReportsForRuns, getRun, getRunRank, hasReported } from "@/lib/queries";
+import { getComments, getReplacingRun, getReportsForRuns, getRun, getRunRank, hasReported } from "@/lib/queries";
 import { playerHref } from "@/lib/player-link";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { challengePath } from "@/lib/share-links";
@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: PageProps<"/runs/[id]">): Pro
   if (!row) return { title: "Run not found" };
   const { run, block, player } = row;
   const title = `${block.name} in ${formatTime(run.timeMs)}`;
-  // A reported or rejected run is hidden from leaderboards, so keep it out of search results too.
+  // A reported, rejected or obsolete run is off the leaderboards, so keep it out of search results too.
   if (run.status !== "verified") return { title, robots: { index: false } };
   const rank = await getRunRank(run);
   const who = displayName(player, run.playerName);
@@ -51,12 +51,14 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
   const { run, block, player } = row;
   const isOwner = Boolean(me && run.userId === me.id);
   const isAdmin = me?.role === "admin";
-  const [rank, reports, alreadyReported, bests] = await Promise.all([
+  const isObsolete = run.status === "obsolete";
+  const [rank, reports, alreadyReported, bests, replacedBy] = await Promise.all([
     getRunRank(run),
     isAdmin ? getReportsForRuns([run.id]).then((m) => m.get(run.id) ?? []) : [],
     me && !isOwner ? hasReported(run.id, me.id) : false,
     // Everyone's best on this item and seed type, for the curve; only verified runs get one.
     run.status === "verified" ? getRunsBetween(block.id, run.seedType, 0, Number.MAX_SAFE_INTEGER) : [],
+    isObsolete ? getReplacingRun(run) : null,
   ]);
   // This run against every other player's best (the runner's own other runs left out).
   const runnerKey = (userId: string | null, name: string) => userId ?? `name:${name.toLowerCase()}`;
@@ -107,13 +109,28 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
           <div className="row wrap">
             {rank === 1 && <span className="badge badge-gold"><Trophy aria-hidden size={12} /> World record</span>}
             {rank && rank > 1 && <span className="badge badge-grass">Rank #{rank}</span>}
-            {run.status !== "verified" && <span className="badge badge-danger">{run.status === "flagged" ? "Under review" : "Rejected"}</span>}
+            {isObsolete && <span className="badge">Obsolete</span>}
+            {(run.status === "flagged" || run.status === "rejected") && (
+              <span className="badge badge-danger">{run.status === "flagged" ? "Under review" : "Rejected"}</span>
+            )}
           </div>
         </div>
         <span className="time time-xl">{formatTime(run.timeMs)}</span>
       </header>
 
-      {run.status !== "verified" && (
+      {isObsolete && (
+        <div role="note" className="notice stack-sm">
+          <p>
+            This run is obsolete. {isOwner ? "You have" : `${displayName(player, run.playerName)} has`} a faster {seedLabel} run on
+            this item
+            {replacedBy && <> (<Link className="link" href={`/runs/${replacedBy.id}`}>{formatTime(replacedBy.timeMs)}</Link>)</>}, and
+            only each player&rsquo;s fastest run is on the leaderboard.
+          </p>
+          <p>It stays on {isOwner ? "your" : "their"} profile, and goes back on the leaderboard if the faster run is ever rejected.</p>
+        </div>
+      )}
+
+      {(run.status === "flagged" || run.status === "rejected") && (
         <div role="note" className="notice notice-danger stack-sm">
           <p>
             This run is hidden from leaderboards
@@ -169,7 +186,7 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
           {(isAdmin || isOwner) && (
             <div className="row wrap">
               <Link className="btn btn-sm" href={`/runs/${run.id}/edit`}><Pencil aria-hidden size={14} /> Edit run</Link>
-              {isAdmin && run.status !== "verified" && (
+              {isAdmin && (run.status === "flagged" || run.status === "rejected") && (
                 <form action={setRunStatus.bind(null, run.id, "verified")}><button className="btn-sm">Verify</button></form>
               )}
               <form action={deleteRun.bind(null, run.id, boardHref)}>
