@@ -58,7 +58,7 @@ npm run make-admin -- you@example.com
 | `/` | `/Home` | Stats, search, category tabs, block grid with world-record times |
 | `/submit` | | Pick an item, then submit a run (also possible from each item page) |
 | `/blocks/[id]` | `/BlockLeaderboard?id=` | Block leaderboard by seed type (random / set), submit a run |
-| `/runs/[id]` | `/RunDetails?id=` | Video (YouTube, Twitch, Streamable or a video file), run details, rank, comments, report; admins see report reasons and verify, reject (with a reason) or delete |
+| `/runs/[id]` | `/RunDetails?id=` | Video (YouTube, Twitch, Streamable, Bilibili or a video file), run details, rank, comments, report; admins see report reasons and verify, reject (with a reason) or delete |
 | `/runs/[id]/edit` | | The runner (or an admin) edits a run |
 | `/feed` | `/Feed` | Newest world records across all blocks |
 | `/players` | `/PlayerLeaderboard` | Players ranked by world records held (combined / random / set), player search |

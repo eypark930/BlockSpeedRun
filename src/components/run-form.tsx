@@ -55,7 +55,7 @@ export function RunForm({
         <label>
           Video link
           <input type="url" name="videoUrl" required maxLength={500} placeholder="https://youtube.com/watch?v=…" defaultValue={run?.videoUrl} />
-          <small className="faint">YouTube, Twitch or another video site. The F3 screen must be visible.</small>
+          <small className="faint">YouTube, Twitch, Bilibili or another video site. The F3 screen must be visible.</small>
         </label>
         <label>
           Minecraft version
