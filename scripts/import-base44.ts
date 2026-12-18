@@ -16,6 +16,7 @@ import { inArray } from "drizzle-orm";
 import { db } from "../src/db";
 import { block, category, comment, follow, report, run, setting, user } from "../src/db/schema";
 import { itemNameKeys } from "../src/lib/item-name";
+import { settleObsoleteRuns } from "../src/lib/obsolete-runs";
 import { parseCsv, type Row } from "./csv";
 
 const dir = path.resolve(process.argv[2] ?? "data/base44");
@@ -134,6 +135,8 @@ async function main() {
       }),
     (chunk) => db.insert(run).values(chunk).onConflictDoNothing(),
   );
+  // The export lists every run a player made; only their fastest on each board stays live.
+  await settleObsoleteRuns();
   const runIds = new Set((await db.select({ id: run.id }).from(run)).map((r) => r.id));
 
   await insertAll(

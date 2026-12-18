@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { toggleFollow } from "@/app/actions";
 import { BlockImage } from "@/components/block-image";
+import { ObsoleteRuns } from "@/components/obsolete-runs";
 import { PlayerCurve } from "@/components/player-curve";
 import { RecruiterBadge } from "@/components/recruiter-badge";
 import { RunTime } from "@/components/run-time";
@@ -39,7 +40,7 @@ async function Profile({ params, searchParams }: PageProps<"/profile/[id]">) {
   const tab: Tab = sp.tab === "followers" || sp.tab === "following" ? sp.tab : "runs";
   const [profile, me] = await Promise.all([getUserProfile(id), getCurrentUser()]);
   if (!profile) notFound();
-  const { user, runs, worldRecordRunIds, followers, following } = profile;
+  const { user, runs, obsoleteRuns, worldRecordRunIds, followers, following } = profile;
   const isMe = me?.id === user.id;
   const [followingThem, connections, hiddenRuns, standings, recruits] = await Promise.all([
     me && !isMe ? isFollowing(me.id, user.id) : false,
@@ -185,6 +186,8 @@ async function Profile({ params, searchParams }: PageProps<"/profile/[id]">) {
           </ul>
         </section>
       )}
+
+      <ObsoleteRuns runs={obsoleteRuns} own={isMe} />
       </>
       )}
     </div>

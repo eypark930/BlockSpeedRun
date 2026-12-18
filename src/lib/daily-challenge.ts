@@ -83,7 +83,8 @@ export async function getDailyChallenge(date = utcDate()): Promise<DailyChalleng
 
 /**
  * The three fastest players on an item and seed type (each player's best run only).
- * `submittedBefore` (ms timestamp) leaves out runs sent in from then on.
+ * `submittedBefore` (ms timestamp) leaves out runs sent in from then on. Obsolete runs count, so a
+ * week's winner who later beats their own time still holds that week.
  */
 export function getTopThree(blockId: string, seedType: SeedType, submittedBefore?: number) {
   const inTime = submittedBefore ? sql`and r.created_at < ${submittedBefore}` : sql``;
@@ -103,7 +104,7 @@ export function getTopThree(blockId: string, seedType: SeedType, submittedBefore
           order by r.time_ms, r.created_at
         ) as n
       from ${run} r
-      where r.block_id = ${blockId} and r.seed_type = ${seedType} and r.status = 'verified' ${inTime}
+      where r.block_id = ${blockId} and r.seed_type = ${seedType} and r.status in ('verified', 'obsolete') ${inTime}
     )
     select best.id as run_id, best.time_ms, best.player_name, best.edited_at,
       u.id as user_id, u.username, u.name as user_name
@@ -125,7 +126,8 @@ export type DayRun = {
 
 /**
  * Each player's best run on an item and seed type among the runs submitted from `start` up to
- * `end` (ms timestamps), fastest first. This is who a "how you compare" curve counts.
+ * `end` (ms timestamps), fastest first. This is who a "how you compare" curve counts. Obsolete runs
+ * count: they were the player's best when they were sent in.
  */
 export function getRunsBetween(blockId: string, seedType: SeedType, start: number, end: number) {
   return db.all<DayRun>(sql`
@@ -136,7 +138,7 @@ export function getRunsBetween(blockId: string, seedType: SeedType, start: numbe
           order by r.time_ms, r.created_at
         ) as n
       from ${run} r
-      where r.block_id = ${blockId} and r.seed_type = ${seedType} and r.status = 'verified'
+      where r.block_id = ${blockId} and r.seed_type = ${seedType} and r.status in ('verified', 'obsolete')
         and r.created_at >= ${start} and r.created_at < ${end}
     )
     select best.id as run_id, best.time_ms, best.player_name, u.id as user_id, u.username, u.name as user_name

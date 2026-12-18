@@ -128,7 +128,10 @@ export function getPopularRecords(blockIds: string[], seedType: SeedType) {
   return db.select().from(ranked).where(eq(ranked.place, 1));
 }
 
-/** Every verified run on a block for one seed type, fastest first (players can appear more than once). */
+/**
+ * Every verified run on a block for one seed type, fastest first. Each player has one: their slower
+ * runs there are obsolete (see src/lib/obsolete-runs.ts).
+ */
 export function getBlockLeaderboard(blockId: string, seedType: SeedType) {
   return db
     .select({ run, player: publicUser })
@@ -145,6 +148,23 @@ export async function getRun(id: string) {
     .innerJoin(block, eq(block.id, run.blockId))
     .leftJoin(user, eq(user.id, run.userId))
     .where(eq(run.id, id))
+    .limit(1);
+  return row ?? null;
+}
+
+/**
+ * The run that replaced an obsolete one: the same player's live run on the same item and seed
+ * type. Null if there is none, e.g. while that run is under review.
+ */
+export async function getReplacingRun(r: { blockId: string; seedType: SeedType; userId: string | null; playerName: string }) {
+  const samePlayer = r.userId
+    ? eq(run.userId, r.userId)
+    : and(sql`${run.userId} is null`, sql`lower(${run.playerName}) = ${r.playerName.toLowerCase()}`);
+  const [row] = await db
+    .select({ id: run.id, timeMs: run.timeMs })
+    .from(run)
+    .where(and(eq(run.blockId, r.blockId), eq(run.seedType, r.seedType), eq(run.status, "verified"), samePlayer))
+    .orderBy(asc(run.timeMs), asc(run.createdAt))
     .limit(1);
   return row ?? null;
 }
@@ -283,13 +303,14 @@ export async function getUserProfile(id: string) {
     .limit(1);
   if (!u) return null;
 
-  const [runs, [followers], [following], wrRows] = await Promise.all([
+  const [runs, obsoleteRuns, [followers], [following], wrRows] = await Promise.all([
     db
       .select({ run, block: { id: block.id, name: block.name, category: block.category, imageUrl: block.imageUrl } })
       .from(run)
       .innerJoin(block, eq(block.id, run.blockId))
       .where(and(eq(run.userId, id), eq(run.status, "verified")))
       .orderBy(desc(run.createdAt)),
+    listObsoleteRuns(eq(run.userId, id)),
     db.select({ n: count() }).from(follow).where(eq(follow.followingId, id)),
     db.select({ n: count() }).from(follow).where(eq(follow.followerId, id)),
     db.all<{ run_id: string }>(sql`
@@ -300,6 +321,7 @@ export async function getUserProfile(id: string) {
   return {
     user: u,
     runs,
+    obsoleteRuns,
     worldRecordRunIds: new Set(wrRows.map((r) => r.run_id)),
     followers: followers.n,
     following: following.n,
@@ -311,20 +333,32 @@ export async function getUserProfile(id: string) {
  * Matches the Players leaderboard, which groups these runs by name ignoring case.
  */
 export async function getNamedPlayerProfile(name: string) {
-  const [runs, wrRows] = await Promise.all([
+  const samePlayer = and(sql`${run.userId} is null`, sql`lower(${run.playerName}) = ${name.toLowerCase()}`);
+  const [runs, obsoleteRuns, wrRows] = await Promise.all([
     db
       .select({ run, block: { id: block.id, name: block.name, category: block.category, imageUrl: block.imageUrl } })
       .from(run)
       .innerJoin(block, eq(block.id, run.blockId))
-      .where(and(sql`${run.userId} is null`, sql`lower(${run.playerName}) = ${name.toLowerCase()}`, eq(run.status, "verified")))
+      .where(and(samePlayer, eq(run.status, "verified")))
       .orderBy(desc(run.createdAt)),
+    listObsoleteRuns(samePlayer),
     db.all<{ run_id: string }>(sql`
       ${worldRecordsCte}
       select ranked.id as run_id from ranked
       where ranked.pos = 1 and ranked.user_id is null and lower(ranked.player_name) = ${name.toLowerCase()}`),
   ]);
   if (runs.length === 0) return null;
-  return { name: runs[0].run.playerName, runs, worldRecordRunIds: new Set(wrRows.map((r) => r.run_id)) };
+  return { name: runs[0].run.playerName, runs, obsoleteRuns, worldRecordRunIds: new Set(wrRows.map((r) => r.run_id)) };
+}
+
+/** A player's obsolete runs: ones they have since beaten on the same item and seed type. Newest first. */
+function listObsoleteRuns(samePlayer: ReturnType<typeof and>) {
+  return db
+    .select({ run, block: { id: block.id, name: block.name, imageUrl: block.imageUrl } })
+    .from(run)
+    .innerJoin(block, eq(block.id, run.blockId))
+    .where(and(samePlayer, eq(run.status, "obsolete")))
+    .orderBy(desc(run.createdAt));
 }
 
 export async function isFollowing(followerId: string, followingId: string) {
@@ -428,13 +462,13 @@ export function listConnections(userId: string, which: "followers" | "following"
     .orderBy(desc(follow.createdAt));
 }
 
-/** A player's runs that are hidden from leaderboards (flagged or rejected), for their own profile. */
+/** A player's runs that are hidden from leaderboards (flagged or rejected), for their own profile. Obsolete runs are listed apart. */
 export function listHiddenRuns(userId: string) {
   return db
     .select({ run, block: { id: block.id, name: block.name, imageUrl: block.imageUrl } })
     .from(run)
     .innerJoin(block, eq(block.id, run.blockId))
-    .where(and(eq(run.userId, userId), sql`${run.status} <> 'verified'`))
+    .where(and(eq(run.userId, userId), inArray(run.status, ["flagged", "rejected"])))
     .orderBy(desc(run.createdAt));
 }
 

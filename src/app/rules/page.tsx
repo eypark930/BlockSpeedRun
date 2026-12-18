@@ -161,6 +161,7 @@ export default function RulesPage() {
           <h2 id="reports-h">8. Reports and reviews</h2>
           <ul>
             <li>Runs go live as soon as they&rsquo;re submitted. The community keeps the boards honest.</li>
+            <li>Only your fastest run on each item and seed type is on the leaderboard. When you beat your own time, your slower run becomes obsolete: it stays on your profile, and goes back on the leaderboard if the faster run is rejected.</li>
             <li>If a run looks like it breaks these rules, open it and use <em>Report this run</em> to tell us why.</li>
             <li>A reported run is hidden from the leaderboards until an admin reviews it. Then it is either restored or rejected.</li>
             <li>If your run is rejected, the reason shows on your profile. Fix the problem and submit again, or ask in the Discord if you think it was a mistake.</li>

@@ -16,19 +16,20 @@ import {
   notification,
   report,
   run,
-  RUN_STATUSES,
+  REVIEW_STATUSES,
   SEED_TYPES,
   session,
   setting,
   user,
   weeklyChallenge,
   type NotificationType,
-  type RunStatus,
+  type ReviewStatus,
   type SeedType,
 } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { DATE_PATTERN, utcDate } from "@/lib/daily-challenge";
 import { announceWorldRecord } from "@/lib/discord";
+import { settleObsoleteRuns } from "@/lib/obsolete-runs";
 import { getFollowerIds, getWorldRecordHolder } from "@/lib/queries";
 import { displayName, getCurrentUser, requireAdmin, type CurrentUser } from "@/lib/session";
 import { blockArt } from "@/lib/sprites";
@@ -169,12 +170,6 @@ function playerBoardRuns(userId: string, blockId: string, seedType: (typeof SEED
     .orderBy(asc(run.timeMs), asc(run.createdAt));
 }
 
-/** A player keeps one run per board: once `keepId` is their best, their slower runs there are removed. */
-async function removeSlowerRuns(userId: string, blockId: string, seedType: (typeof SEED_TYPES)[number], keepId: string, keepMs: number) {
-  const slower = (await playerBoardRuns(userId, blockId, seedType)).filter((r) => r.id !== keepId && r.timeMs > keepMs).map((r) => r.id);
-  if (slower.length) await db.delete(run).where(inArray(run.id, slower));
-}
-
 export async function submitRun(_: FormState, formData: FormData): Promise<FormState> {
   const me = await getCurrentUser();
   if (!me) return { error: "You must be logged in to submit a run." };
@@ -194,7 +189,8 @@ export async function submitRun(_: FormState, formData: FormData): Promise<FormS
     .limit(1);
   if (duplicate) return { error: "You've already submitted a run with this video for this item." };
 
-  // One run per player per board: a faster run replaces the old one, a slower one isn't kept.
+  // One run per player per board: a faster run replaces the old one on the leaderboard (the old
+  // one stays on their profile as obsolete), a slower one isn't kept.
   const [best] = await playerBoardRuns(me.id, blockId, values.seedType).limit(1);
   if (best && values.timeMs >= best.timeMs) {
     return { error: "You already have a run on this item that's as fast or faster. Only a faster time replaces it." };
@@ -210,7 +206,7 @@ export async function submitRun(_: FormState, formData: FormData): Promise<FormS
     .insert(run)
     .values({ blockId, userId: me.id, playerName: displayName(me), status: "verified", ...values })
     .returning({ id: run.id });
-  await removeSlowerRuns(me.id, blockId, values.seedType, created.id, values.timeMs);
+  await settleObsoleteRuns(blockId);
 
   const formerHolder = await reportNewRecord(recordBefore, created.id, me.id);
   const told = await reportSharedLinks(me, { id: created.id, blockId, ...values }, formerHolder);
@@ -241,11 +237,9 @@ export async function updateRun(_: FormState, formData: FormData): Promise<FormS
 
   const recordBefore = await getWorldRecordHolder(target.blockId, values.seedType);
   await db.update(run).set({ ...values, editedAt: new Date() }).where(eq(run.id, runId));
-  // An edit that makes this the player's best time replaces their slower runs on the board.
-  if (target.userId && target.status === "verified") {
-    await removeSlowerRuns(target.userId, target.blockId, values.seedType, runId, values.timeMs);
-  }
-  if (target.status === "verified") await reportNewRecord(recordBefore, runId, target.userId ?? me.id);
+  // A new time can change which of the player's runs is their best, and so which are obsolete.
+  await settleObsoleteRuns(target.blockId);
+  if (target.status === "verified" || target.status === "obsolete") await reportNewRecord(recordBefore, runId, target.userId ?? me.id);
 
   refreshSite();
   redirect(`/runs/${runId}?edited=1`);
@@ -257,13 +251,15 @@ export async function deleteRun(runId: string, returnTo: string | null) {
   if (!target) return;
   if (target.userId !== me.id && me.role !== "admin") throw new Error("Not allowed.");
   await db.delete(run).where(eq(run.id, runId));
+  // Deleting a player's best puts their next best back on the leaderboard.
+  await settleObsoleteRuns(target.blockId);
   refreshSite();
   if (returnTo) redirect(safePath(returnTo, `/blocks/${target.blockId}`));
 }
 
 /** Records an admin decision on a run and tells the runner when it affects them. */
-async function applyReview(admin: CurrentUser, runId: string, status: RunStatus, note: string | null) {
-  const [target] = await db.select({ status: run.status, userId: run.userId }).from(run).where(eq(run.id, runId)).limit(1);
+async function applyReview(admin: CurrentUser, runId: string, status: ReviewStatus, note: string | null) {
+  const [target] = await db.select({ status: run.status, userId: run.userId, blockId: run.blockId }).from(run).where(eq(run.id, runId)).limit(1);
   if (!target) return;
   await db
     .update(run)
@@ -277,23 +273,30 @@ async function applyReview(admin: CurrentUser, runId: string, status: RunStatus,
     })
     .where(eq(run.id, runId));
   if (status === "verified") await db.delete(report).where(eq(report.runId, runId));
+  // Taking a player's best off the board brings back their next best; putting it back (or
+  // verifying a slower run) makes the slower one obsolete again.
+  await settleObsoleteRuns(target.blockId);
 
   if (target.userId && target.userId !== admin.id && target.status !== status) {
     if (status === "rejected") await notify([{ userId: target.userId, type: "run_rejected", actorId: admin.id, runId }]);
-    if (status === "verified") await notify([{ userId: target.userId, type: "run_restored", actorId: admin.id, runId }]);
+    if (status === "verified") {
+      // A cleared run the player has since beaten is obsolete, not back on the leaderboard: nothing to tell them.
+      const [now] = await db.select({ status: run.status }).from(run).where(eq(run.id, runId)).limit(1);
+      if (now?.status === "verified") await notify([{ userId: target.userId, type: "run_restored", actorId: admin.id, runId }]);
+    }
   }
 }
 
-export async function setRunStatus(runId: string, status: RunStatus) {
+export async function setRunStatus(runId: string, status: ReviewStatus) {
   const admin = await requireAdmin();
-  z.enum(RUN_STATUSES).parse(status);
+  z.enum(REVIEW_STATUSES).parse(status);
   await applyReview(admin, runId, status, null);
   refreshSite();
 }
 
 const reviewSchema = z.object({
   runId: z.string().min(1),
-  status: z.enum(RUN_STATUSES),
+  status: z.enum(REVIEW_STATUSES),
   note: optionalText(500),
 });
 
@@ -319,7 +322,7 @@ export async function reportRun(_: FormState, formData: FormData): Promise<FormS
   if (!parsed.success) return { error: firstError(parsed.error) };
   const { runId, reason } = parsed.data;
 
-  const [target] = await db.select({ userId: run.userId, status: run.status }).from(run).where(eq(run.id, runId)).limit(1);
+  const [target] = await db.select({ userId: run.userId, status: run.status, blockId: run.blockId }).from(run).where(eq(run.id, runId)).limit(1);
   if (!target) return { error: "That run no longer exists." };
   if (target.userId === me.id) return { error: "You can't report your own run. Edit or delete it instead." };
   if (target.status === "rejected") return { error: "An admin has already rejected this run." };
@@ -337,6 +340,8 @@ export async function reportRun(_: FormState, formData: FormData): Promise<FormS
     .update(run)
     .set({ reportCount: sql`${run.reportCount} + 1`, status: "flagged" })
     .where(eq(run.id, runId));
+  // While a player's best is under review, their next best stands in for it on the leaderboard.
+  await settleObsoleteRuns(target.blockId);
   refreshSite();
   return { ok: true };
 }
@@ -524,6 +529,7 @@ export async function restoreUserRuns(userId: string) {
     .update(run)
     .set({ status: "verified", reviewNote: null, reportCount: 0, reviewedBy: admin.id, reviewedAt: new Date() })
     .where(and(eq(run.userId, userId), eq(run.status, "rejected")));
+  await settleObsoleteRuns();
   refreshSite();
 }
 
@@ -537,6 +543,8 @@ export async function deleteUserAccount(_: FormState, formData: FormData): Promi
   const result = await asAdmin((h) => auth.api.removeUser({ headers: h, body: { userId: target.userId } }));
   if (result?.error) return result;
   if (runIds.length) await db.delete(run).where(inArray(run.id, runIds));
+  // Runs it kept now go by their run name, so they may share a board with other runs under it.
+  else await settleObsoleteRuns();
   refreshSite();
   redirect("/admin/users");
 }
@@ -552,7 +560,7 @@ export async function revokeUserSessions(userId: string) {
 export async function bulkReview(_: FormState, formData: FormData): Promise<FormState> {
   const admin = await requireAdmin();
   const ids = formData.getAll("runIds").map(String).filter(Boolean);
-  const status = z.enum(RUN_STATUSES).safeParse(formData.get("status"));
+  const status = z.enum(REVIEW_STATUSES).safeParse(formData.get("status"));
   if (!ids.length) return { error: "Select at least one run." };
   if (!status.success) return { error: "Pick what to do with the selected runs." };
   const existing = await db.select({ id: run.id }).from(run).where(inArray(run.id, ids));

@@ -10,6 +10,7 @@ import { inArray, like } from "drizzle-orm";
 import { db } from "../src/db";
 import { block, category, run, user } from "../src/db/schema";
 import { itemNameKeys, normalizeItemName } from "../src/lib/item-name";
+import { settleObsoleteRuns } from "../src/lib/obsolete-runs";
 import { CATEGORIES, loadCatalog } from "./item-catalog";
 
 const catalog = loadCatalog();
@@ -73,6 +74,7 @@ async function seedDemo() {
     });
   });
   await db.insert(run).values(runs);
+  await settleObsoleteRuns();
   console.log(`Added ${players.length} demo players and ${runs.length} demo runs.`);
 }
 
