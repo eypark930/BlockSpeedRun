@@ -82,7 +82,7 @@ export default function RulesPage() {
           <ul>
             <li><strong>Start, Random Seed:</strong> when the world loads, meaning the first frame you see the world after the loading screen. Time you spend standing still counts.</li>
             <li><strong>Start, Set Seed:</strong> your first input in the new world. That means any movement (even if you didn&rsquo;t cause it), turning the camera, opening your inventory, switching hotbar slots, sneaking, jumping or clicking the mouse. Time before that doesn&rsquo;t count. Typing in chat, F3 and the pause menu don&rsquo;t start the clock.</li>
-            <li><strong>End:</strong> the first frame the item is in your inventory or hotbar. Crafted items count when you take them out of the result slot. An item in a chest or furnace doesn&rsquo;t count until you pick it up.</li>
+            <li><strong>End:</strong> the first frame the item is in your inventory or hotbar. An item on your cursor doesn&rsquo;t count yet: a crafted item counts once it lands in a slot, not when you take it out of the result slot, and the same goes for items from a chest or furnace.</li>
             <li>
               If a run is retimed from the video, moderators decide which of these marks the end:
               <ul>
