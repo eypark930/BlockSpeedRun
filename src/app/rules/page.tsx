@@ -97,7 +97,8 @@ export default function RulesPage() {
             <li>Use BlockSpeedRun Timer 1.4.1 or newer. 1.4.0 stops the timer as soon as a crafted item is on your cursor, and older versions start Random Seed runs at your first input, so their times are too short.</li>
             <li>On Minecraft 1.16.1 and 1.16.5, submit the BlockSpeedRun Timer&rsquo;s RTA for Random Seed runs, not its IGT. Its IGT starts about a second after the world appears on those versions.</li>
             <li>With RTA the clock keeps running while the game is paused. With IGT, pauses aren&rsquo;t counted, but don&rsquo;t pause to plan or look around. Runs that abuse pausing get retimed with RTA.</li>
-            <li>Enter the time down to the millisecond if you can. Moderators may retime a run from the video.</li>
+            <li>If your timer mod and a frame count of the video give different times, the timer mod&rsquo;s time is the one that counts.</li>
+            <li>Enter the time down to the millisecond if you can. Moderators may retime a run from the video if it has no timer, abuses pausing, or the timer looks wrong.</li>
           </ul>
         </section>
 
