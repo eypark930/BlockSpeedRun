@@ -277,11 +277,13 @@ async function applyReview(admin: CurrentUser, runId: string, status: ReviewStat
   // verifying a slower run) makes the slower one obsolete again.
   await settleObsoleteRuns(target.blockId);
 
-  // An obsolete run cleared of a report goes back to being obsolete: nothing to tell its runner.
-  const was = target.status === "obsolete" ? "verified" : target.status;
-  if (target.userId && target.userId !== admin.id && was !== status) {
+  if (target.userId && target.userId !== admin.id && target.status !== status) {
     if (status === "rejected") await notify([{ userId: target.userId, type: "run_rejected", actorId: admin.id, runId }]);
-    if (status === "verified") await notify([{ userId: target.userId, type: "run_restored", actorId: admin.id, runId }]);
+    if (status === "verified") {
+      // A cleared run the player has since beaten is obsolete, not back on the leaderboard: nothing to tell them.
+      const [now] = await db.select({ status: run.status }).from(run).where(eq(run.id, runId)).limit(1);
+      if (now?.status === "verified") await notify([{ userId: target.userId, type: "run_restored", actorId: admin.id, runId }]);
+    }
   }
 }
 

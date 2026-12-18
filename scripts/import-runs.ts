@@ -18,6 +18,7 @@ import path from "node:path";
 import { db } from "../src/db";
 import { block, run, RUN_STATUSES, SEED_TYPES } from "../src/db/schema";
 import { itemNameKeys, normalizeItemName } from "../src/lib/item-name";
+import { settleObsoleteRuns } from "../src/lib/obsolete-runs";
 import { parseCsv } from "./csv";
 
 const file = process.argv[2];
@@ -100,6 +101,8 @@ async function main() {
   });
 
   for (let i = 0; i < toInsert.length; i += 200) await db.insert(run).values(toInsert.slice(i, i + 200));
+  // The export lists every run a player made; only their fastest on each board stays live.
+  if (toInsert.length) await settleObsoleteRuns();
 
   console.log(`Imported ${toInsert.length} runs. Skipped ${duplicates} already imported.`);
   if (noItem.length) {

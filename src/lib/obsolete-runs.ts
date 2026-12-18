@@ -5,7 +5,7 @@
  * because the faster run may still be reported or rejected, and then the next best comes back.
  *
  * Call settleObsoleteRuns after anything that changes which run is a player's best: a submission,
- * an edit, a report, a review, a deletion, or runs moving to another account. Has no `server-only`
+ * an edit, a report, a review, a deletion, an import, or runs moving to another account. Has no `server-only`
  * import so scripts can load it too. Migration 0007 applied the same rule to the runs already there.
  */
 import { sql } from "drizzle-orm";
