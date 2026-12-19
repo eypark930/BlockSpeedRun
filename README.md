@@ -185,7 +185,7 @@ Don't run `npm run deploy` as well: the next push to `main` replaces whatever it
 
 ### Notes
 
-- **Plan.** The Worker fits the free plan's 3 MB size limit, but only just (about 2.7 MB compressed, of which the share-image renderer is about 0.8 MB). Also, signing in hashes the password, which likely takes more CPU time than the free plan's 10 ms per request. Plan on Workers Paid ($5 a month).
+- **Plan.** The Worker fits the free plan's 3 MB size limit, but only just (about 2.7 MB compressed, of which the share-image renderer is about 0.8 MB). The free plan's 10 ms of CPU time per request isn't enough, though: pages often take 50 to 250 ms, and Cloudflare stops some of them with "Error 1102: Worker exceeded resource limits". The site needs Workers Paid ($5 a month).
 - **Cache Components is off** (`next.config.ts`): the adapter doesn't support it yet, and pages came out stuck on their loading placeholders. Every page renders on request instead. Turn it back on, with `partialPrefetching: true`, once [opennextjs-cloudflare#1318](https://github.com/opennextjs/opennextjs-cloudflare/pull/1318) ships.
 - **The legacy redirects in `src/proxy.ts`** run on the adapter's experimental Node.js middleware support. They worked in the local preview; check `/Feed` and `/BlockLeaderboard?id=…` after each adapter upgrade.
 - **Rate limiting** of sign-in reads the visitor's IP from Cloudflare's `cf-connecting-ip` header (`src/lib/auth.ts`).
