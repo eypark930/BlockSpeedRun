@@ -81,7 +81,8 @@ export default function RulesPage() {
           <h2 id="timing-h">3. Timing</h2>
           <ul>
             <li><strong>Start, Random Seed:</strong> when the world loads, meaning the first frame you see the world after the loading screen. Time you spend standing still counts.</li>
-            <li><strong>Start, Set Seed:</strong> your first input in the new world. That means any movement (even if you didn&rsquo;t cause it), turning the camera, opening your inventory, switching hotbar slots, sneaking, jumping or clicking the mouse. Time before that doesn&rsquo;t count. Typing in chat, F3 and the pause menu don&rsquo;t start the clock.</li>
+            <li><strong>Start, Set Seed:</strong> your first input in the new world. That means moving, turning the camera, opening your inventory, switching hotbar slots, sneaking, jumping or clicking the mouse. Time before that doesn&rsquo;t count. Movement you didn&rsquo;t cause doesn&rsquo;t start the clock, such as falling because you spawned in the air or being pushed by a mob. Neither do typing in chat, F3 and the pause menu.</li>
+            <li><strong>Set Seed, item before your first input:</strong> if you get the item before the clock starts, your time is 0.001, for both IGT and RTA.</li>
             <li><strong>End:</strong> the first frame the item is in your inventory or hotbar. An item on your cursor doesn&rsquo;t count yet: a crafted item counts once it lands in a slot, not when you take it out of the result slot, and the same goes for items from a chest or furnace.</li>
             <li>
               If a run is retimed from the video, moderators decide which of these marks the end:
@@ -94,7 +95,7 @@ export default function RulesPage() {
               </ul>
             </li>
             <li>Use in-game time (IGT) from the SpeedRunIGT mod or the <Link className="link" href="/mod">BlockSpeedRun Timer</Link> if you have one. Otherwise use real time (RTA) read from your video. Say which one you used in the notes.</li>
-            <li>Use BlockSpeedRun Timer 1.4.1 or newer. 1.4.0 stops the timer as soon as a crafted item is on your cursor, and older versions start Random Seed runs at your first input, so their times are too short.</li>
+            <li>Use BlockSpeedRun Timer 1.4.1 or newer, or 1.4.2 or newer if you got the item before your first input on a Set Seed. 1.4.0 stops the timer as soon as a crafted item is on your cursor, and older versions start Random Seed runs at your first input, so their times are too short.</li>
             <li>On Minecraft 1.16.1 and 1.16.5, submit the BlockSpeedRun Timer&rsquo;s RTA for Random Seed runs, not its IGT. Its IGT starts about a second after the world appears on those versions.</li>
             <li>With RTA the clock keeps running while the game is paused. With IGT, pauses aren&rsquo;t counted, but don&rsquo;t pause to plan or look around. Runs that abuse pausing get retimed with RTA.</li>
             <li>If your timer mod and a frame count of the video give different times, the timer mod&rsquo;s time is the one that counts.</li>
