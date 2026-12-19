@@ -81,7 +81,8 @@ export default function RulesPage() {
           <h2 id="timing-h">3. Timing</h2>
           <ul>
             <li><strong>Start, Random Seed:</strong> when the world loads, meaning the first frame you see the world after the loading screen. Time you spend standing still counts.</li>
-            <li><strong>Start, Set Seed:</strong> your first input in the new world. That means any movement (even if you didn&rsquo;t cause it), turning the camera, opening your inventory, switching hotbar slots, sneaking, jumping or clicking the mouse. Time before that doesn&rsquo;t count. Typing in chat, F3 and the pause menu don&rsquo;t start the clock.</li>
+            <li><strong>Start, Set Seed:</strong> your first input in the new world. That means moving, turning the camera, opening your inventory, switching hotbar slots, sneaking, jumping or clicking the mouse. Time before that doesn&rsquo;t count. Movement you didn&rsquo;t cause doesn&rsquo;t start the clock, such as falling because you spawned in the air or being pushed by a mob. Neither do typing in chat, F3 and the pause menu.</li>
+            <li><strong>Set Seed, item before your first input:</strong> if you get the item before the clock starts, your time is 0.001, for both IGT and RTA.</li>
             <li><strong>End:</strong> the first frame the item is in your inventory or hotbar. An item on your cursor doesn&rsquo;t count yet: a crafted item counts once it lands in a slot, not when you take it out of the result slot, and the same goes for items from a chest or furnace.</li>
             <li>
               If a run is retimed from the video, moderators decide which of these marks the end:
