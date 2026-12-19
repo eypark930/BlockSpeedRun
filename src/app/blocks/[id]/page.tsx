@@ -123,7 +123,7 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
         <div className="row">
           {me?.role === "admin" && <Link className="btn btn-ghost" href={`/admin/blocks?edit=${b.id}`}>Edit item</Link>}
           {!me && (
-            <Link className="btn btn-primary" href={`/login?next=${encodeURIComponent(`/blocks/${b.id}`)}`}>Log in to submit a run</Link>
+            <Link className="btn btn-primary" rel="nofollow" href={`/login?next=${encodeURIComponent(`/blocks/${b.id}`)}`}>Log in to submit a run</Link>
           )}
         </div>
       </div>

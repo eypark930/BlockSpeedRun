@@ -252,7 +252,7 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
             <label><span className="sr-only">Add a comment</span><textarea name="text" rows={2} required maxLength={1000} placeholder="Say something nice, or ask how they did it" /></label>
           </ActionForm>
         ) : (
-          <p className="muted"><Link className="link" href={`/login?next=${encodeURIComponent(`/runs/${run.id}`)}`}>Log in</Link> to comment.</p>
+          <p className="muted"><Link className="link" rel="nofollow" href={`/login?next=${encodeURIComponent(`/runs/${run.id}`)}`}>Log in</Link> to comment.</p>
         )}
         {comments.length === 0 && <p className="faint">No comments yet. Be the first!</p>}
         <ul className="rows">

@@ -107,7 +107,7 @@ async function Challenge({ params }: Props) {
             {me ? (
               <Link className="btn btn-primary" href={boardHref}>Submit your time <ChevronRight aria-hidden size={16} /></Link>
             ) : (
-              <Link className="btn btn-primary" href={`/login?signup=1&next=${encodeURIComponent(boardHref)}`}>Sign up to submit your time</Link>
+              <Link className="btn btn-primary" rel="nofollow" href={`/login?signup=1&next=${encodeURIComponent(boardHref)}`}>Sign up to submit your time</Link>
             )}
             {isHttpUrl(run.videoUrl) && (
               <a className="btn" href={run.videoUrl} target="_blank" rel="noreferrer"><ExternalLink aria-hidden size={15} /> Watch {name}&rsquo;s run</a>
