@@ -8,22 +8,21 @@ import { useState } from "react";
  * version, newest first. When one is released, add or update it here; the jar link follows the
  * release's file name.
  */
-const BUILDS: { minecraft: string; mod: string; needsFabricApi: boolean; legacyFabric?: boolean }[] = [
-  { minecraft: "26.4", mod: "1.4.4", needsFabricApi: true },
-  { minecraft: "26.3", mod: "1.4.4+26.3", needsFabricApi: true },
-  { minecraft: "1.21.11", mod: "1.4.4+1.21.11", needsFabricApi: true },
-  { minecraft: "1.21.3", mod: "1.4.4+1.21.3", needsFabricApi: true },
-  { minecraft: "1.21.1", mod: "1.4.4+1.21.1", needsFabricApi: true },
-  { minecraft: "1.20.1", mod: "1.4.4+1.20.1", needsFabricApi: true },
-  // The parts of Fabric API these use are inside the jar.
-  { minecraft: "1.16.5", mod: "1.4.4+1.16.5", needsFabricApi: false },
-  { minecraft: "1.16.1", mod: "1.4.4+1.16.1", needsFabricApi: false },
-  { minecraft: "1.15.2", mod: "1.4.4+1.15.2", needsFabricApi: false },
-  { minecraft: "1.14.4", mod: "1.4.4+1.14.4", needsFabricApi: false },
+const BUILDS: { minecraft: string; mod: string; legacyFabric?: boolean }[] = [
+  { minecraft: "26.4", mod: "1.4.5" },
+  { minecraft: "26.3", mod: "1.4.5+26.3" },
+  { minecraft: "1.21.11", mod: "1.4.5+1.21.11" },
+  { minecraft: "1.21.3", mod: "1.4.5+1.21.3" },
+  { minecraft: "1.21.1", mod: "1.4.5+1.21.1" },
+  { minecraft: "1.20.1", mod: "1.4.5+1.20.1" },
+  { minecraft: "1.16.5", mod: "1.4.4+1.16.5" },
+  { minecraft: "1.16.1", mod: "1.4.4+1.16.1" },
+  { minecraft: "1.15.2", mod: "1.4.4+1.15.2" },
+  { minecraft: "1.14.4", mod: "1.4.4+1.14.4" },
   // Fabric itself starts at 1.14; Legacy Fabric covers these.
-  { minecraft: "1.12.2", mod: "1.4.4+1.12.2", needsFabricApi: false, legacyFabric: true },
-  { minecraft: "1.8.9", mod: "1.4.4+1.8.9", needsFabricApi: false, legacyFabric: true },
-  { minecraft: "1.7.10", mod: "1.4.4+1.7.10", needsFabricApi: false, legacyFabric: true },
+  { minecraft: "1.12.2", mod: "1.4.4+1.12.2", legacyFabric: true },
+  { minecraft: "1.8.9", mod: "1.4.4+1.8.9", legacyFabric: true },
+  { minecraft: "1.7.10", mod: "1.4.4+1.7.10", legacyFabric: true },
 ];
 
 const jarName = (mod: string) => `blockspeedrun-timer-${mod}.jar`;
@@ -31,7 +30,7 @@ const jarName = (mod: string) => `blockspeedrun-timer-${mod}.jar`;
 /** Pick a Minecraft version, then download the mod for it and see how to install it. */
 export function ModDownload({ repoUrl }: { repoUrl: string }) {
   const [minecraft, setMinecraft] = useState(BUILDS[0].minecraft);
-  const { mod, needsFabricApi, legacyFabric } = BUILDS.find((build) => build.minecraft === minecraft) ?? BUILDS[0];
+  const { mod, legacyFabric } = BUILDS.find((build) => build.minecraft === minecraft) ?? BUILDS[0];
   const fabric = legacyFabric ? "Legacy Fabric" : "Fabric";
   const jar = jarName(mod);
   const jarUrl = `${repoUrl}/releases/download/${encodeURIComponent(`v${mod}`)}/${encodeURIComponent(jar)}`;
@@ -65,17 +64,9 @@ export function ModDownload({ repoUrl }: { repoUrl: string }) {
           <a className="link" href={legacyFabric ? "https://legacyfabric.net" : "https://fabricmc.net/use/"} target="_blank" rel="noreferrer">{fabric} installer</a>{" "}
           and install Fabric Loader for Minecraft {minecraft}.
         </li>
-        {needsFabricApi && (
-          <li>
-            <strong>Add Fabric API.</strong> Download{" "}
-            <a className="link" href="https://modrinth.com/mod/fabric-api" target="_blank" rel="noreferrer">Fabric API</a>{" "}
-            for {minecraft}.
-          </li>
-        )}
         <li>
-          <strong>Add the mod.</strong> Put {needsFabricApi && "Fabric API and "}
-          <code>{jar}</code> in your <code>mods</code> folder, then start the Fabric profile in the launcher.
-          {!needsFabricApi && ` You don’t need ${fabric} API for this version.`}
+          <strong>Add the mod.</strong> Put <code>{jar}</code> in your <code>mods</code> folder, then start the Fabric profile in the launcher.
+          {` You don’t need ${fabric} API.`}
         </li>
       </ol>
     </section>
