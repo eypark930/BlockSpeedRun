@@ -22,7 +22,7 @@ const BUILDS: { minecraft: string; mod: string; needsFabricApi: boolean; legacyF
   { minecraft: "1.14.4", mod: "1.4.2+1.14.4", needsFabricApi: false },
   // Fabric itself starts at 1.14; Legacy Fabric covers these.
   { minecraft: "1.12.2", mod: "1.4.3+1.12.2", needsFabricApi: false, legacyFabric: true },
-  { minecraft: "1.8.9", mod: "1.4.2+1.8.9", needsFabricApi: false, legacyFabric: true },
+  { minecraft: "1.8.9", mod: "1.4.3+1.8.9", needsFabricApi: false, legacyFabric: true },
   { minecraft: "1.7.10", mod: "1.4.3+1.7.10", needsFabricApi: false, legacyFabric: true },
 ];
 
