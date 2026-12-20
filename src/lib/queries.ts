@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, inArray, like, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, like, lte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   block,
@@ -14,6 +14,7 @@ import {
   type RunStatus,
   type SeedType,
 } from "@/db/schema";
+import type { Standing } from "@/lib/places";
 
 const publicUser = {
   id: user.id,
@@ -138,7 +139,7 @@ export function getBlockLeaderboard(blockId: string, seedType: SeedType) {
     .from(run)
     .leftJoin(user, eq(user.id, run.userId))
     .where(and(eq(run.blockId, blockId), eq(run.status, "verified"), eq(run.seedType, seedType)))
-    .orderBy(asc(run.timeMs), asc(run.createdAt));
+    .orderBy(asc(run.timeMs), asc(run.createdAt), asc(run.id));
 }
 
 export async function getRun(id: string) {
@@ -164,25 +165,40 @@ export async function getReplacingRun(r: { blockId: string; seedType: SeedType; 
     .select({ id: run.id, timeMs: run.timeMs })
     .from(run)
     .where(and(eq(run.blockId, r.blockId), eq(run.seedType, r.seedType), eq(run.status, "verified"), samePlayer))
-    .orderBy(asc(run.timeMs), asc(run.createdAt))
+    .orderBy(asc(run.timeMs), asc(run.createdAt), asc(run.id))
     .limit(1);
   return row ?? null;
 }
 
-export async function getRunRank(r: { blockId: string; seedType: SeedType; timeMs: number; status: RunStatus }) {
+/**
+ * Where a verified run stands on its board; null for any other run. Equal times share a place, but
+ * the world record itself stays with whoever set it first.
+ */
+export async function getRunStanding(r: {
+  id: string;
+  blockId: string;
+  seedType: SeedType;
+  timeMs: number;
+  createdAt: Date;
+  status: RunStatus;
+}): Promise<Standing | null> {
   if (r.status !== "verified") return null;
+  const submittedEarlier = sql`(${run.createdAt}, ${run.id}) < (${r.createdAt.getTime()}, ${r.id})`;
   const [row] = await db
-    .select({ faster: count() })
+    .select({
+      faster: sql<number>`count(*) filter (where ${run.timeMs} < ${r.timeMs})`,
+      tiedEarlier: sql<number>`count(*) filter (where ${run.timeMs} = ${r.timeMs} and ${submittedEarlier})`,
+    })
     .from(run)
     .where(
       and(
         eq(run.blockId, r.blockId),
         eq(run.seedType, r.seedType),
         eq(run.status, "verified"),
-        sql`${run.timeMs} < ${r.timeMs}`,
+        lte(run.timeMs, r.timeMs),
       ),
     );
-  return row.faster + 1;
+  return { place: row.faster + 1, tiedRecord: row.faster === 0 && row.tiedEarlier > 0 };
 }
 
 export function getComments(runId: string) {
@@ -223,29 +239,35 @@ type WorldRecordRow = {
   user_name: string | null;
 };
 
-/** The current world record (fastest verified run) for every block and seed type. */
+/**
+ * Verified runs ranked per block and seed type. `pos` 1 is the world record: the fastest run, and
+ * the earliest of them if several tie. `place` is shared by ties, so a run with `place` 1 but a
+ * later `pos` tied the record.
+ */
 const worldRecordsCte = sql`
   with ranked as (
     select r.*, row_number() over (
-      partition by r.block_id, r.seed_type order by r.time_ms asc, r.created_at asc
-    ) as pos
+      partition by r.block_id, r.seed_type order by r.time_ms asc, r.created_at asc, r.id asc
+    ) as pos, rank() over (
+      partition by r.block_id, r.seed_type order by r.time_ms asc
+    ) as place
     from ${run} r
     where r.status = 'verified'
   )`;
 
 /**
  * Newest verified runs first, for the feed. `is_wr` marks a run that is the current world record
- * on its item and seed type; `wrOnly` keeps just those.
+ * on its item and seed type, `is_tied_wr` one that tied it later; `wrOnly` keeps just the former.
  */
 export async function getRecentRuns({ q, wrOnly = false, limit = 100 }: { q?: string; wrOnly?: boolean; limit?: number }) {
   const search = q ? sql`and b.name like ${`%${q}%`}` : sql``;
   const onlyWr = wrOnly ? sql`and ranked.pos = 1` : sql``;
-  return db.all<WorldRecordRow & { is_wr: number }>(sql`
+  return db.all<WorldRecordRow & { is_wr: number; is_tied_wr: number }>(sql`
     ${worldRecordsCte}
     select ranked.id as run_id, b.id as block_id, b.name as block_name, b.category as block_category,
       b.image_url as block_image_url, ranked.time_ms, ranked.seed_type, ranked.minecraft_version,
       ranked.created_at, ranked.player_name, u.id as user_id, u.username, u.name as user_name,
-      (ranked.pos = 1) as is_wr
+      (ranked.pos = 1) as is_wr, (ranked.place = 1 and ranked.pos > 1) as is_tied_wr
     from ranked
     join ${block} b on b.id = ranked.block_id
     left join ${user} u on u.id = ranked.user_id
@@ -295,6 +317,17 @@ export async function getPlayerLeaderboard(board: PlayerBoard) {
 
 // ---------- Profiles ----------
 
+type FirstPlaceRow = { run_id: string; pos: number };
+
+/** A player's first places: the world records they hold, and the ones they only tied (not counted as records). */
+function splitFirstPlaces(rows: FirstPlaceRow[]) {
+  const ids = (some: FirstPlaceRow[]) => new Set(some.map((r) => r.run_id));
+  return {
+    worldRecordRunIds: ids(rows.filter((r) => r.pos === 1)),
+    tiedRecordRunIds: ids(rows.filter((r) => r.pos > 1)),
+  };
+}
+
 export async function getUserProfile(id: string) {
   const [u] = await db
     .select({ ...publicUser, bio: user.bio, role: user.role, banned: user.banned, createdAt: user.createdAt })
@@ -313,16 +346,16 @@ export async function getUserProfile(id: string) {
     listObsoleteRuns(eq(run.userId, id)),
     db.select({ n: count() }).from(follow).where(eq(follow.followingId, id)),
     db.select({ n: count() }).from(follow).where(eq(follow.followerId, id)),
-    db.all<{ run_id: string }>(sql`
+    db.all<FirstPlaceRow>(sql`
       ${worldRecordsCte}
-      select ranked.id as run_id from ranked where ranked.pos = 1 and ranked.user_id = ${id}`),
+      select ranked.id as run_id, ranked.pos from ranked where ranked.place = 1 and ranked.user_id = ${id}`),
   ]);
 
   return {
     user: u,
     runs,
     obsoleteRuns,
-    worldRecordRunIds: new Set(wrRows.map((r) => r.run_id)),
+    ...splitFirstPlaces(wrRows),
     followers: followers.n,
     following: following.n,
   };
@@ -342,13 +375,13 @@ export async function getNamedPlayerProfile(name: string) {
       .where(and(samePlayer, eq(run.status, "verified")))
       .orderBy(desc(run.createdAt)),
     listObsoleteRuns(samePlayer),
-    db.all<{ run_id: string }>(sql`
+    db.all<FirstPlaceRow>(sql`
       ${worldRecordsCte}
-      select ranked.id as run_id from ranked
-      where ranked.pos = 1 and ranked.user_id is null and lower(ranked.player_name) = ${name.toLowerCase()}`),
+      select ranked.id as run_id, ranked.pos from ranked
+      where ranked.place = 1 and ranked.user_id is null and lower(ranked.player_name) = ${name.toLowerCase()}`),
   ]);
   if (runs.length === 0) return null;
-  return { name: runs[0].run.playerName, runs, obsoleteRuns, worldRecordRunIds: new Set(wrRows.map((r) => r.run_id)) };
+  return { name: runs[0].run.playerName, runs, obsoleteRuns, ...splitFirstPlaces(wrRows) };
 }
 
 /** A player's obsolete runs: ones they have since beaten on the same item and seed type. Newest first. */
@@ -571,7 +604,7 @@ export async function getWorldRecordHolder(blockId: string, seedType: SeedType) 
     .select({ id: run.id, userId: run.userId, playerName: run.playerName, timeMs: run.timeMs })
     .from(run)
     .where(and(eq(run.blockId, blockId), eq(run.seedType, seedType), eq(run.status, "verified")))
-    .orderBy(asc(run.timeMs), asc(run.createdAt))
+    .orderBy(asc(run.timeMs), asc(run.createdAt), asc(run.id))
     .limit(1);
   return row ?? null;
 }

@@ -40,7 +40,7 @@ async function Profile({ params, searchParams }: PageProps<"/profile/[id]">) {
   const tab: Tab = sp.tab === "followers" || sp.tab === "following" ? sp.tab : "runs";
   const [profile, me] = await Promise.all([getUserProfile(id), getCurrentUser()]);
   if (!profile) notFound();
-  const { user, runs, obsoleteRuns, worldRecordRunIds, followers, following } = profile;
+  const { user, runs, obsoleteRuns, worldRecordRunIds, tiedRecordRunIds, followers, following } = profile;
   const isMe = me?.id === user.id;
   const [followingThem, connections, hiddenRuns, standings, recruits] = await Promise.all([
     me && !isMe ? isFollowing(me.id, user.id) : false,
@@ -160,7 +160,7 @@ async function Profile({ params, searchParams }: PageProps<"/profile/[id]">) {
                 <BlockImage src={block.imageUrl} name={block.name} size="md" />
                 <div className="item-body">
                   <h2><Link href={`/runs/${run.id}`}>{block.name}</Link></h2>
-                  <RunTime ms={run.timeMs} wr={worldRecordRunIds.has(run.id)} />
+                  <RunTime ms={run.timeMs} wr={tiedRecordRunIds.has(run.id) ? "tied" : worldRecordRunIds.has(run.id)} />
                   <span className="item-meta">{run.seedType === "random" ? "Random Seed" : "Set Seed"}</span>
                 </div>
               </li>

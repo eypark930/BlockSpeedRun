@@ -40,7 +40,7 @@ export default function NamedPlayerPage(props: PageProps<"/players/[name]">) {
 async function NamedPlayer({ params }: Pick<PageProps<"/players/[name]">, "params">) {
   const [profile, standings] = await Promise.all([getNamedPlayerProfile(decodeName((await params).name)), getPlayerStandings()]);
   if (!profile) notFound();
-  const { name, runs, obsoleteRuns, worldRecordRunIds } = profile;
+  const { name, runs, obsoleteRuns, worldRecordRunIds, tiedRecordRunIds } = profile;
 
   // Personal best per item and seed type.
   const bests = new Map<string, (typeof runs)[number]>();
@@ -78,7 +78,7 @@ async function NamedPlayer({ params }: Pick<PageProps<"/players/[name]">, "param
               <BlockImage src={block.imageUrl} name={block.name} size="md" />
               <div className="item-body">
                 <h2><Link href={`/runs/${run.id}`}>{block.name}</Link></h2>
-                <RunTime ms={run.timeMs} wr={worldRecordRunIds.has(run.id)} />
+                <RunTime ms={run.timeMs} wr={tiedRecordRunIds.has(run.id) ? "tied" : worldRecordRunIds.has(run.id)} />
                 <span className="item-meta">{run.seedType === "random" ? "Random Seed" : "Set Seed"}</span>
               </div>
             </li>

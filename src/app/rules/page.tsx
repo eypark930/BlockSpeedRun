@@ -55,6 +55,7 @@ export default function RulesPage() {
             <li>A run starts in a new world and ends the moment the item is in your inventory.</li>
             <li>Every run needs a video. No video, no run.</li>
             <li>The fastest run on each board is the world record. You can submit as many runs as you like.</li>
+            <li>Runs with the same time share a rank. If they tie for first, the world record stays with whoever submitted first, and the others are marked <em>Tied WR</em>.</li>
             <li>When something isn&rsquo;t covered here, play it fair and ask {discordUrl ? <a className="link" href={discordUrl} target="_blank" rel="noreferrer">in the Discord</a> : "in the Discord"} before you submit.</li>
           </ul>
         </section>

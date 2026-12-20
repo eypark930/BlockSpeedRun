@@ -80,7 +80,7 @@ The header also has the Discord link (`NEXT_PUBLIC_DISCORD_INVITE_URL`), the BET
 ## How it works
 
 - **Runs publish immediately** as `verified`, as on the old site. A report sets a run to `flagged`, which hides it from leaderboards until an admin verifies or rejects it in Manage.
-- **World record** = the fastest verified run on a block for a seed type (ties go to the earlier run). Leaderboards list every verified run, so a player can appear more than once.
+- **World record** = the fastest verified run on a block for a seed type (ties go to the earlier run). Equal times share a rank and the next ranks are skipped (1, 1, 3). A run that matches the record later is shown as "Tied WR", but only the earlier run counts as a world record on profiles and the Players page, and a tie sends no notification or Discord post. Leaderboards list every verified run, so a player can appear more than once.
 - **Run counts and best times** are computed from verified runs, not stored, so they can't drift.
 - **Notifications**: followers get one when a player submits a run; players get one when someone follows them, comments on their run or takes their world record, and when an admin rejects or restores their run. Players also hear when someone answers their challenge, or when someone they recruited submits a first run.
 - **Challenges and recruits** (`src/lib/share-links.ts`, `src/lib/referrals.ts`): a runner can copy a challenge link from their run, and an invite link from `/invite`. Opening either leaves a cookie for 30 days (set in `src/proxy.ts`), so it only works in the browser the link was opened in. Signing up with that cookie makes the new player a recruit of whoever shared the link. A recruit counts toward the sharer's Recruiter badge 3 days after their first run, as long as they have a verified run and aren't banned. The count is worked out when shown, not stored.
@@ -112,7 +112,7 @@ Read-only JSON, no sign-in, cached for a short time. Items are matched to their 
 | Endpoint | Returns |
 | --- | --- |
 | `GET /api/v1/items` | Every item with its `itemId`, category and world record (time, player, run count) per seed type |
-| `GET /api/v1/leaderboard?item=minecraft:clay_ball&seed=random&limit=50` | One item's ranked board (`worldRecord`, `runs`, `total`) and its 10 newest runs (`recent`). `?block=<site item id>` works too |
+| `GET /api/v1/leaderboard?item=minecraft:clay_ball&seed=random&limit=50` | One item's ranked board (`worldRecord`, `runs`, `total`; equal times share a `rank`) and its 10 newest runs (`recent`). `?block=<site item id>` works too |
 | `GET /api/v1/recent?limit=20&seed=random` | The newest verified runs across every item |
 
 ## Moving data over from Base44

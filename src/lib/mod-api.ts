@@ -3,6 +3,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { block, run, user, type SeedType } from "@/db/schema";
 import { itemNameKeys, normalizeItemName } from "@/lib/item-name";
+import { sharedPlaces } from "@/lib/places";
 import { formatTime } from "@/lib/time";
 import catalog from "../../scripts/catalog.json";
 
@@ -44,6 +45,7 @@ const playerName = (r: { username: string | null; userName: string | null; playe
 
 export type ApiRun = {
   id: string;
+  /** Equal times share a rank, e.g. 1, 1, 3. */
   rank?: number;
   player: string;
   timeMs: number;
@@ -105,7 +107,7 @@ export async function listItemsForMod(origin: string) {
     }>(sql`
       with ranked as (
         select r.block_id, r.seed_type, r.time_ms, r.player_name, r.user_id,
-          row_number() over (partition by r.block_id, r.seed_type order by r.time_ms asc, r.created_at asc) as pos,
+          row_number() over (partition by r.block_id, r.seed_type order by r.time_ms asc, r.created_at asc, r.id asc) as pos,
           count(*) over (partition by r.block_id, r.seed_type) as runs
         from ${run} r
         where r.status = 'verified'
@@ -157,7 +159,7 @@ export async function getLeaderboardForMod(
       .from(run)
       .leftJoin(user, eq(user.id, run.userId))
       .where(where)
-      .orderBy(asc(run.timeMs), asc(run.createdAt))
+      .orderBy(asc(run.timeMs), asc(run.createdAt), asc(run.id))
       .limit(limit),
     db
       .select(runFields)
@@ -169,7 +171,8 @@ export async function getLeaderboardForMod(
     db.select({ total: sql<number>`count(*)` }).from(run).where(where),
   ]);
 
-  const runs = ranked.map((r, i) => ({ ...toApiRun(origin, r), rank: i + 1 }));
+  const places = sharedPlaces(ranked.map((r) => r.timeMs));
+  const runs = ranked.map((r, i) => ({ ...toApiRun(origin, r), rank: places[i] }));
   return {
     item: {
       id: b.id,

@@ -77,7 +77,7 @@ async function RunList({ searchParams }: Pick<PageProps<"/feed">, "searchParams"
               <div className="item-body">
                 <h2><Link href={`/blocks/${r.block_id}`}>{r.block_name}</Link></h2>
                 <Link href={`/runs/${r.run_id}`} className="row-link">
-                  <RunTime ms={r.time_ms} wr={Boolean(r.is_wr)} />
+                  <RunTime ms={r.time_ms} wr={r.is_tied_wr ? "tied" : Boolean(r.is_wr)} />
                 </Link>
                 <span className="item-meta">
                   by{" "}

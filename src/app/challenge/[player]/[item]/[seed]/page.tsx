@@ -1,12 +1,13 @@
-import { ChevronRight, ExternalLink, Trophy } from "lucide-react";
+import { ChevronRight, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { BlockImage } from "@/components/block-image";
 import { ShareButtons } from "@/components/share-buttons";
+import { StandingBadge } from "@/components/standing-badge";
 import { SEED_TYPES, type SeedType } from "@/db/schema";
-import { getBlock, getRunRank } from "@/lib/queries";
+import { getBlock, getRunStanding } from "@/lib/queries";
 import { getChallenge } from "@/lib/referrals";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { challengePath } from "@/lib/share-links";
@@ -51,7 +52,7 @@ async function Challenge({ params }: Props) {
     notFound();
   }
   const { run, block } = challenge;
-  const [rank, mine] = await Promise.all([getRunRank(run), me ? getChallenge(me.id, item, seed) : null]);
+  const [standing, mine] = await Promise.all([getRunStanding(run), me ? getChallenge(me.id, item, seed) : null]);
   const name = displayName(challenge.player);
   const time = formatTime(run.timeMs);
   const own = me?.id === challenge.player.id;
@@ -67,8 +68,7 @@ async function Challenge({ params }: Props) {
           </p>
           <h1>Get {block.name} faster than {time}</h1>
           <div className="row wrap">
-            {rank === 1 && <span className="badge badge-gold"><Trophy aria-hidden size={12} /> World record</span>}
-            {rank && rank > 1 && <span className="badge badge-grass">Rank #{rank}</span>}
+            {standing && <StandingBadge standing={standing} />}
             <span className="faint">{seed === "random" ? "Random Seed" : "Set Seed"}</span>
           </div>
         </div>

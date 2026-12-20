@@ -1,4 +1,4 @@
-import { ChevronLeft, ExternalLink, Flag, Pencil, Trophy } from "lucide-react";
+import { ChevronLeft, ExternalLink, Flag, Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -9,8 +9,10 @@ import { ActionForm, ConfirmButton } from "@/components/action-form";
 import { BlockImage } from "@/components/block-image";
 import { CompareCurve, type CurveRunner } from "@/components/compare-curve";
 import { ShareButtons } from "@/components/share-buttons";
+import { StandingBadge } from "@/components/standing-badge";
 import { getRunsBetween } from "@/lib/daily-challenge";
-import { getComments, getReplacingRun, getReportsForRuns, getRun, getRunRank, hasReported } from "@/lib/queries";
+import { getComments, getReplacingRun, getReportsForRuns, getRun, getRunStanding, hasReported } from "@/lib/queries";
+import { standingLabel, type Standing } from "@/lib/places";
 import { playerHref } from "@/lib/player-link";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { challengePath } from "@/lib/share-links";
@@ -24,16 +26,23 @@ export async function generateMetadata({ params }: PageProps<"/runs/[id]">): Pro
   const title = `${block.name} in ${formatTime(run.timeMs)}`;
   // A reported, rejected or obsolete run is off the leaderboards, so keep it out of search results too.
   if (run.status !== "verified") return { title, robots: { index: false } };
-  const rank = await getRunRank(run);
+  const standing = await getRunStanding(run);
   const who = displayName(player, run.playerName);
   const what = `${block.name} in ${formatTime(run.timeMs)} (${run.seedType} seed)`;
   return {
     title,
     description:
-      rank === 1
-        ? `World record: ${who} got ${what}. Watch the Minecraft speedrun and try to beat it.`
-        : `${who} got ${what}, rank #${rank} on BlockSpeedRun. Watch the Minecraft speedrun and try to beat it.`,
+      standing?.place === 1
+        ? `${standingLabel(standing)}: ${who} got ${what}. Watch the Minecraft speedrun and try to beat it.`
+        : `${who} got ${what}, rank #${standing?.place} on BlockSpeedRun. Watch the Minecraft speedrun and try to beat it.`,
   };
+}
+
+/** How the "Run submitted" notice ends, after "It's live on the … leaderboard". */
+function submittedAs(standing: Standing | null) {
+  if (!standing) return "";
+  if (standing.place > 1) return ` at rank #${standing.place}`;
+  return standing.tiedRecord ? " — and it ties the world record" : " — and it’s the new world record";
 }
 
 export default function RunPage(props: PageProps<"/runs/[id]">) {
@@ -52,8 +61,8 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
   const isOwner = Boolean(me && run.userId === me.id);
   const isAdmin = me?.role === "admin";
   const isObsolete = run.status === "obsolete";
-  const [rank, reports, alreadyReported, bests, replacedBy] = await Promise.all([
-    getRunRank(run),
+  const [standing, reports, alreadyReported, bests, replacedBy] = await Promise.all([
+    getRunStanding(run),
     isAdmin ? getReportsForRuns([run.id]).then((m) => m.get(run.id) ?? []) : [],
     me && !isOwner ? hasReported(run.id, me.id) : false,
     // Everyone's best on this item and seed type, for the curve; only verified runs get one.
@@ -88,7 +97,7 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
 
       {sp.submitted && isOwner && (
         <p role="status" className="notice notice-success">
-          Run submitted! It&rsquo;s live on the {block.name} leaderboard{rank === 1 ? " — and it’s the new world record" : rank ? ` at rank #${rank}` : ""}.
+          Run submitted! It&rsquo;s live on the {block.name} leaderboard{submittedAs(standing)}.
         </p>
       )}
       {sp.edited && (isOwner || isAdmin) && <p role="status" className="notice notice-success">Run updated.</p>}
@@ -107,8 +116,7 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
             {" · "}{seedLabel}
           </p>
           <div className="row wrap">
-            {rank === 1 && <span className="badge badge-gold"><Trophy aria-hidden size={12} /> World record</span>}
-            {rank && rank > 1 && <span className="badge badge-grass">Rank #{rank}</span>}
+            {standing && <StandingBadge standing={standing} />}
             {isObsolete && <span className="badge">Obsolete</span>}
             {(run.status === "flagged" || run.status === "rejected") && (
               <span className="badge badge-danger">{run.status === "flagged" ? "Under review" : "Rejected"}</span>

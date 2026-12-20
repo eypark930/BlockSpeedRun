@@ -1,4 +1,5 @@
-import { getRun, getRunRank } from "@/lib/queries";
+import { getRun, getRunStanding } from "@/lib/queries";
+import { standingLabel } from "@/lib/places";
 import { displayName } from "@/lib/session";
 import { SHARE_IMAGE_SIZE, shareImage } from "@/lib/share-image";
 import { formatTime } from "@/lib/time";
@@ -13,11 +14,12 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   // Reported, rejected and obsolete runs are off the leaderboards, so they get no picture either.
   if (!row || row.run.status !== "verified") return new Response("Not found", { status: 404 });
   const { run, block, player } = row;
-  const rank = await getRunRank(run);
+  const standing = await getRunStanding(run);
+  if (!standing) return new Response("Not found", { status: 404 });
   const seed = run.seedType === "random" ? "Random" : "Set";
   return shareImage({
     item: block,
-    label: `${rank === 1 ? "World record" : `Rank #${rank}`} · ${seed} seed`,
+    label: `${standingLabel(standing)} · ${seed} seed`,
     title: block.name,
     time: formatTime(run.timeMs),
     player: displayName(player, run.playerName),
