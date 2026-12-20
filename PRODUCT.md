@@ -28,7 +28,7 @@ BlockSpeedRun hosts a leaderboard for obtaining any Minecraft block or item. Pla
 - Players record runs in Minecraft and upload the video elsewhere (usually YouTube), then submit the link with their time, Minecraft version, seed type (random or set seed) and optional seed and notes.
 - Each item has separate random-seed and set-seed leaderboards. Leaderboards list every verified run, so a player can appear more than once; the fastest is the world record.
 - Players are ranked site-wide by the number of world records they hold (combined, random seed, set seed).
-- The rules follow speedrun.com conventions (F3 screen shown, approved mods, Random Seed timed from world load, Set Seed from first input). They live in the Rules page code; admins add extra notes below them on the site.
+- The rules follow speedrun.com conventions (F3 screen shown, approved mods, Random Seed timed from world load, Set Seed from first input or movement). They live in the Rules page code; admins add extra notes below them on the site.
 - The community gathers in a Discord server, which is also where players report bugs. The site is labelled beta.
 
 ## Capabilities and Constraints

@@ -97,7 +97,7 @@ async function Challenge({ params }: Props) {
             ) : (
               <li>
                 Start recording, then create a Minecraft world
-                {run.seed ? <> with the seed <strong className="time">{run.seed}</strong></> : " with a seed you choose"}. The clock starts at your first input.
+                {run.seed ? <> with the seed <strong className="time">{run.seed}</strong></> : " with a seed you choose"}. The clock starts at your first input or movement.
               </li>
             )}
             <li>Get {block.name} into your inventory as fast as you can. That stops the clock.</li>
