@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
+import { safePath } from "@/lib/safe-path";
 import { USERNAME_HINT } from "@/lib/username";
 
 const LABELS = { google: "Google", discord: "Discord" } as const;
@@ -19,9 +20,7 @@ export function LoginForm(props: { socialProviders: (keyof typeof LABELS)[] }) {
 function LoginFormInner({ socialProviders }: { socialProviders: (keyof typeof LABELS)[] }) {
   const router = useRouter();
   const params = useSearchParams();
-  const rawNext = params.get("next") ?? "/";
-  // Only allow same-site redirects after login.
-  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
+  const next = safePath(params.get("next"), "/");
   const [mode, setMode] = useState<"signIn" | "signUp">(params.get("signup") ? "signUp" : "signIn");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
