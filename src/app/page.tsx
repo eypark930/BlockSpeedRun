@@ -13,6 +13,7 @@ import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
 import type { SeedType } from "@/db/schema";
 import { formatDay, getDailyChallenge, getDayRuns, getTopThree, type DailyItem, type DayRun } from "@/lib/daily-challenge";
 import { playerHref } from "@/lib/player-link";
+import { sharedPlaces } from "@/lib/places";
 import { getBlockWorldRecords, getPlayerLeaderboard, getPlayerStandings, getPopularRecords, getSiteStats, listBlocksPage } from "@/lib/queries";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { formatTime } from "@/lib/time";
@@ -189,28 +190,30 @@ type TopRuns = Awaited<ReturnType<typeof getTopThree>>;
 
 /**
  * A challenge's three places, open ones included, so there's something to chase.
- * `leader` marks first place, e.g. as the world record.
+ * `leader` marks first place, e.g. as the world record. Equal times share a place, but the bounty
+ * only goes to the first to submit.
  */
 function TopPlaces({ top, leader }: { top: TopRuns; leader: "wr" | "bounty" | "none" }) {
-  const places = [0, 1, 2].map((i) => top[i] ?? null);
+  const slots = [0, 1, 2].map((i) => top[i] ?? null);
+  const places = sharedPlaces(top.map((r) => r.time_ms));
   return (
     <ol className="rows board daily-top">
-      {places.map((r, i) =>
+      {slots.map((r, i) =>
         r ? (
-          <li key={r.run_id} className="rank-row no-slot">
-            <span className="rank">{i === 0 ? <Trophy aria-label="1st" size={16} /> : i + 1}</span>
+          <li key={r.run_id} className="rank-row no-slot" data-place={places[i]}>
+            <span className="rank">{places[i] === 1 ? <Trophy aria-label="1st" size={16} /> : places[i]}</span>
             <Link className="player" href={playerHref(r.user_id, r.player_name)}>
               {r.user_id ? displayName({ username: r.username, name: r.user_name }, r.player_name) : r.player_name}
             </Link>
             <Link href={`/runs/${r.run_id}`} className="row-link" aria-label={`${formatTime(r.time_ms)}, view run`}>
               <span className="row">
                 {i === 0 && leader === "bounty" && <span className="badge badge-gold">{WEEKLY_BOUNTY}</span>}
-                <RunTime ms={r.time_ms} wr={i === 0 && leader === "wr"} />
+                <RunTime ms={r.time_ms} wr={leader === "wr" && places[i] === 1 && (i === 0 || "tied")} />
               </span>
             </Link>
           </li>
         ) : (
-          <li key={`open-${i}`} className="rank-row no-slot is-open">
+          <li key={`open-${i}`} className="rank-row no-slot is-open" data-place={i + 1}>
             <span className="rank">{i + 1}</span>
             <span className="faint">{top.length === 0 && i === 0 ? "Open. Be the first!" : "Open"}</span>
             <span className="time" aria-hidden>--</span>

@@ -10,6 +10,7 @@ import { CompareCurve } from "@/components/compare-curve";
 import { RunTime } from "@/components/run-time";
 import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
 import { getBlock, getBlockLeaderboard, getBlockWorldRecords } from "@/lib/queries";
+import { sharedPlaces } from "@/lib/places";
 import { playerHref } from "@/lib/player-link";
 import { getOpenChallenge } from "@/lib/referrals";
 import { displayName, getCurrentUser } from "@/lib/session";
@@ -48,6 +49,7 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
   ]);
   if (!b) notFound();
   const wr = records[seedType];
+  const places = sharedPlaces(runs.map(({ run }) => run.timeMs));
   // The friend's challenge that brought them here, until they've beaten it.
   const challenge = await getOpenChallenge(b.id, seedType, me?.id);
   const myBest = me ? runs.find(({ run }) => run.userId === me.id)?.run.timeMs : undefined;
@@ -155,8 +157,8 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
         ) : (
           <ol className="rows board">
             {runs.map(({ run, player }, i) => (
-              <li key={run.id} className="rank-row no-slot">
-                <span className="rank">{i === 0 ? <Trophy aria-label="1st" size={18} /> : i + 1}</span>
+              <li key={run.id} className="rank-row no-slot" data-place={places[i]}>
+                <span className="rank">{places[i] === 1 ? <Trophy aria-label="1st" size={18} /> : places[i]}</span>
                 <span className="stack-sm">
                   {player ? (
                     <Link className="player" href={`/profile/${player.id}`}>{displayName(player)}</Link>
@@ -169,7 +171,7 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
                   </span>
                 </span>
                 <Link href={`/runs/${run.id}`} className="row-link">
-                  <RunTime ms={run.timeMs} wr={i === 0} />
+                  <RunTime ms={run.timeMs} wr={places[i] === 1 && (i === 0 || "tied")} />
                 </Link>
               </li>
             ))}

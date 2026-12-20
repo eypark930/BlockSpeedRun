@@ -101,7 +101,7 @@ export function getTopThree(blockId: string, seedType: SeedType, submittedBefore
       select r.id, r.time_ms, r.created_at, r.edited_at, r.player_name, r.user_id,
         row_number() over (
           partition by coalesce(r.user_id, 'name:' || lower(r.player_name))
-          order by r.time_ms, r.created_at
+          order by r.time_ms, r.created_at, r.id
         ) as n
       from ${run} r
       where r.block_id = ${blockId} and r.seed_type = ${seedType} and r.status in ('verified', 'obsolete') ${inTime}
@@ -111,7 +111,7 @@ export function getTopThree(blockId: string, seedType: SeedType, submittedBefore
     from best
     left join ${user} u on u.id = best.user_id
     where best.n = 1
-    order by best.time_ms, best.created_at
+    order by best.time_ms, best.created_at, best.id
     limit 3`);
 }
 
@@ -135,7 +135,7 @@ export function getRunsBetween(blockId: string, seedType: SeedType, start: numbe
       select r.id, r.time_ms, r.created_at, r.player_name, r.user_id,
         row_number() over (
           partition by coalesce(r.user_id, 'name:' || lower(r.player_name))
-          order by r.time_ms, r.created_at
+          order by r.time_ms, r.created_at, r.id
         ) as n
       from ${run} r
       where r.block_id = ${blockId} and r.seed_type = ${seedType} and r.status in ('verified', 'obsolete')
@@ -145,7 +145,7 @@ export function getRunsBetween(blockId: string, seedType: SeedType, start: numbe
     from best
     left join ${user} u on u.id = best.user_id
     where best.n = 1
-    order by best.time_ms, best.created_at`);
+    order by best.time_ms, best.created_at, best.id`);
 }
 
 /** Each player's best run on an item and seed type among the runs submitted on one UTC day. */

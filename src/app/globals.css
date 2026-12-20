@@ -135,6 +135,7 @@ main {
   color: var(--gold);
   text-decoration: none;
   cursor: help;
+  white-space: nowrap;
 }
 .time-lg { font-size: 1.6rem; }
 .time-xl { font-size: clamp(2.25rem, 1.6rem + 2.5vw, 3.5rem); line-height: 1; }
@@ -858,11 +859,11 @@ details.disclosure[open] > summary { margin-bottom: 1rem; }
 .player { font-weight: 700; }
 a.player:hover { color: var(--grass-strong); }
 
-/* Ranked boards: the top three wear the podium's metals in their bevel and rank. */
-.board > li:nth-child(1) { --metal: var(--gold); }
-.board > li:nth-child(2) { --metal: #cad7e6; }
-.board > li:nth-child(3) { --metal: #efa570; }
-.board > li:nth-child(-n + 3) {
+/* Ranked boards: the top three places wear the podium's metals in their bevel and rank. Ties share a place. */
+.board > [data-place="1"] { --metal: var(--gold); }
+.board > [data-place="2"] { --metal: #cad7e6; }
+.board > [data-place="3"] { --metal: #efa570; }
+.board > :is([data-place="1"], [data-place="2"], [data-place="3"]) {
   --lit: var(--metal);
   --lit-dark: color-mix(in srgb, var(--metal) 35%, #12151c);
   background: color-mix(in srgb, var(--metal) 6%, var(--block-bg));
@@ -871,8 +872,8 @@ a.player:hover { color: var(--grass-strong); }
     inset -2px -2px 0 var(--block-dark),
     0 3px 0 var(--block-ledge);
 }
-.board > li:nth-child(-n + 3):hover { background: color-mix(in srgb, var(--metal) 11%, var(--block-bg)); }
-.board > li:nth-child(-n + 3) .rank { color: var(--metal); }
+.board > :is([data-place="1"], [data-place="2"], [data-place="3"]):hover { background: color-mix(in srgb, var(--metal) 11%, var(--block-bg)); }
+.board > :is([data-place="1"], [data-place="2"], [data-place="3"]) .rank { color: var(--metal); }
 
 /* ---------- Block & run pages ---------- */
 
