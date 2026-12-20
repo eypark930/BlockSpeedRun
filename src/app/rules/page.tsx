@@ -136,6 +136,11 @@ export default function RulesPage() {
           <ul>
             <li>Cheats, commands (other than <code>/seed</code> after the run), or <em>Open to LAN</em> to turn cheats on.</li>
             <li>Hacked clients or edited game files.</li>
+            <li>
+              Fabric API in your mods folder. The mods named above don&rsquo;t need it, and neither does
+              BlockSpeedRun Timer 1.4.5 or newer, or any version of it for Minecraft 1.16.5 and older. Parts of Fabric
+              API packed inside an allowed mod are fine, and so are runs recorded before 1.4.5 came out.
+            </li>
             <li>Macros or scripts that play for you. One key press must do one thing in game. Reset macros are fine.</li>
             <li>Item duplication, or any glitch that gives you items.</li>
             <li>Tools that reveal the world during the run, such as seed maps, seed crackers, x-ray and ore finders.</li>
