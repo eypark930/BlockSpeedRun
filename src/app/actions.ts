@@ -37,6 +37,7 @@ import { accountLabel, applyTransfer, findAccount } from "@/lib/transfer-runs";
 import { rateLimitError } from "@/lib/rate-limit";
 import { getOpenChallenge, markFirstRun } from "@/lib/referrals";
 import { CHALLENGE_COOKIE } from "@/lib/share-links";
+import { safePath } from "@/lib/safe-path";
 import { saveImage } from "@/lib/storage";
 import { toMs } from "@/lib/time";
 import { usernameError } from "@/lib/username";
@@ -71,10 +72,6 @@ async function signedInUser() {
 async function notify(rows: { userId: string; type: NotificationType; actorId?: string | null; runId?: string | null }[]) {
   if (rows.length) await db.insert(notification).values(rows);
 }
-
-/** Only same-site paths, so a crafted form can't send someone to another site. */
-const safePath = (value: unknown, fallback: string) =>
-  typeof value === "string" && value.startsWith("/") && !value.startsWith("//") ? value : fallback;
 
 // ---------- Runs ----------
 
