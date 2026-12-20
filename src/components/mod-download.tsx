@@ -9,21 +9,21 @@ import { useState } from "react";
  * release's file name.
  */
 const BUILDS: { minecraft: string; mod: string; needsFabricApi: boolean; legacyFabric?: boolean }[] = [
-  { minecraft: "26.4", mod: "1.4.2", needsFabricApi: true },
-  { minecraft: "26.3", mod: "1.4.2+26.3", needsFabricApi: true },
-  { minecraft: "1.21.11", mod: "1.4.2+1.21.11", needsFabricApi: true },
-  { minecraft: "1.21.3", mod: "1.4.2+1.21.3", needsFabricApi: true },
-  { minecraft: "1.21.1", mod: "1.4.2+1.21.1", needsFabricApi: true },
-  { minecraft: "1.20.1", mod: "1.4.2+1.20.1", needsFabricApi: true },
+  { minecraft: "26.4", mod: "1.4.4", needsFabricApi: true },
+  { minecraft: "26.3", mod: "1.4.4+26.3", needsFabricApi: true },
+  { minecraft: "1.21.11", mod: "1.4.4+1.21.11", needsFabricApi: true },
+  { minecraft: "1.21.3", mod: "1.4.4+1.21.3", needsFabricApi: true },
+  { minecraft: "1.21.1", mod: "1.4.4+1.21.1", needsFabricApi: true },
+  { minecraft: "1.20.1", mod: "1.4.4+1.20.1", needsFabricApi: true },
   // The parts of Fabric API these use are inside the jar.
-  { minecraft: "1.16.5", mod: "1.4.2+1.16.5", needsFabricApi: false },
-  { minecraft: "1.16.1", mod: "1.4.3+1.16.1", needsFabricApi: false },
-  { minecraft: "1.15.2", mod: "1.4.3+1.15.2", needsFabricApi: false },
-  { minecraft: "1.14.4", mod: "1.4.2+1.14.4", needsFabricApi: false },
+  { minecraft: "1.16.5", mod: "1.4.4+1.16.5", needsFabricApi: false },
+  { minecraft: "1.16.1", mod: "1.4.4+1.16.1", needsFabricApi: false },
+  { minecraft: "1.15.2", mod: "1.4.4+1.15.2", needsFabricApi: false },
+  { minecraft: "1.14.4", mod: "1.4.4+1.14.4", needsFabricApi: false },
   // Fabric itself starts at 1.14; Legacy Fabric covers these.
-  { minecraft: "1.12.2", mod: "1.4.3+1.12.2", needsFabricApi: false, legacyFabric: true },
-  { minecraft: "1.8.9", mod: "1.4.3+1.8.9", needsFabricApi: false, legacyFabric: true },
-  { minecraft: "1.7.10", mod: "1.4.3+1.7.10", needsFabricApi: false, legacyFabric: true },
+  { minecraft: "1.12.2", mod: "1.4.4+1.12.2", needsFabricApi: false, legacyFabric: true },
+  { minecraft: "1.8.9", mod: "1.4.4+1.8.9", needsFabricApi: false, legacyFabric: true },
+  { minecraft: "1.7.10", mod: "1.4.4+1.7.10", needsFabricApi: false, legacyFabric: true },
 ];
 
 const jarName = (mod: string) => `blockspeedrun-timer-${mod}.jar`;
