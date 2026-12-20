@@ -196,9 +196,6 @@ export async function submitRun(_: FormState, formData: FormData): Promise<FormS
     return { error: "You already have a run on this item that's as fast or faster. Only a faster time replaces it." };
   }
 
-  const limited = await rateLimitError("submission", me);
-  if (limited) return { error: limited };
-
   const recordBefore = await getWorldRecordHolder(blockId, values.seedType);
 
   // Runs publish immediately (verified); community reports flag them for review.

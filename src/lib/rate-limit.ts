@@ -1,10 +1,11 @@
 import { and, count, eq, gt, min, type SQL } from "drizzle-orm";
 import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 import { db } from "@/db";
-import { comment, report, run } from "@/db/schema";
+import { comment, report } from "@/db/schema";
 
 /*
- * Per-user rate limits, counted from the rows a user has already written.
+ * Per-user rate limits on comments and reports, counted from the rows a user has already written.
+ * Submitting runs is deliberately not limited.
  * Keeping the count in the database means the limits hold across every server
  * instance (Cloudflare runs many) without a separate store such as KV.
  */
@@ -17,16 +18,6 @@ type Rule = { max: number; windowMs: number };
 type Limit = { did: string; rules: Rule[]; table: SQLiteTable; userId: SQLiteColumn; createdAt: SQLiteColumn };
 
 export const RATE_LIMITS = {
-  submission: {
-    did: "submitted {n} runs",
-    rules: [
-      { max: 5, windowMs: 10 * MINUTE },
-      { max: 30, windowMs: DAY },
-    ],
-    table: run,
-    userId: run.userId,
-    createdAt: run.createdAt,
-  },
   comment: {
     did: "posted {n} comments",
     rules: [
