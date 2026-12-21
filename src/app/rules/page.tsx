@@ -119,9 +119,9 @@ export default function RulesPage() {
           <h2 id="game-h">5. Game, settings and mods</h2>
           <ul>
             <li>Minecraft: Java Edition, any version. Enter the exact version when you submit.</li>
-            <li>Survival mode on Easy, Normal or Hard. Peaceful isn&rsquo;t allowed, and you can&rsquo;t change difficulty during the run.</li>
+            <li>Survival mode on Easy, Normal or Hard. You can change difficulty during the run, but never to Peaceful.</li>
             <li>Default world type, singleplayer, cheats off, no bonus chest.</li>
-            <li>Any video settings (FOV, render distance, GUI scale and so on). Brightness up to the in-game maximum only.</li>
+            <li>Any video settings (FOV, render distance, GUI scale and so on). Brightness (gamma) up to 5.0 at most; setting it in <code>options.txt</code> is fine.</li>
             <li>Resource packs are fine if they don&rsquo;t show anything the default textures don&rsquo;t. No x-ray, see-through blocks or ore highlighting.</li>
             <li>
               Mods: play unmodded, or only with mods that don&rsquo;t change gameplay. Performance mods like Sodium and
