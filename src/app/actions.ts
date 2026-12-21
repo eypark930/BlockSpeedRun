@@ -35,6 +35,7 @@ import { displayName, getCurrentUser, requireAdmin, type CurrentUser } from "@/l
 import { blockArt } from "@/lib/sprites";
 import { accountLabel, applyTransfer, findAccount } from "@/lib/transfer-runs";
 import { rateLimitError } from "@/lib/rate-limit";
+import { versionProblem } from "@/lib/minecraft-version";
 import { getOpenChallenge, markFirstRun } from "@/lib/referrals";
 import { CHALLENGE_COOKIE } from "@/lib/share-links";
 import { safePath } from "@/lib/safe-path";
@@ -104,7 +105,10 @@ function parseRunFields(formData: FormData) {
   const { hours, minutes, seconds, milliseconds, minecraftVersion, ...rest } = parsed.data;
   const timeMs = toMs({ hours, minutes, seconds, milliseconds });
   // Keep version labels consistent ("v1.16.1" and "1.16.1" are the same version).
-  return { values: { ...rest, minecraftVersion: minecraftVersion.replace(/^v/i, ""), timeMs } } as const;
+  const version = minecraftVersion.replace(/^v/i, "");
+  const problem = versionProblem(version);
+  if (problem) return { error: problem } as const;
+  return { values: { ...rest, minecraftVersion: version, timeMs } } as const;
 }
 
 /**

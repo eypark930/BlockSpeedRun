@@ -60,6 +60,7 @@ export function RunForm({
         <label>
           Minecraft version
           <input name="minecraftVersion" required maxLength={20} placeholder="1.16.1" defaultValue={run?.minecraftVersion ?? ""} />
+          <small className="faint">An official release, 1.0 or later. No snapshots, pre-releases, Beta or Alpha.</small>
         </label>
         <label>
           Seed type
