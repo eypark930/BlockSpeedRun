@@ -107,7 +107,7 @@ export default function RulesPage() {
         <section id="video" aria-labelledby="video-h">
           <h2 id="video-h">4. Video</h2>
           <ul>
-            <li>Record the whole run in one piece, with no cuts, from creating the world until a few seconds after you get the item.</li>
+            <li>Record the whole run in one piece, with no cuts, from creating the world until a few seconds after you get the item. With SeedQueue or the Wall, start from the moment you pick the world you play.</li>
             <li>Show the game version, either on the title screen or in the F3 debug screen.</li>
             <li>Your inventory and the F3 screen need to be readable. Gameplay audio is strongly encouraged.</li>
             <li>Upload somewhere that stays up. YouTube, including unlisted videos, works well. Twitch broadcasts get deleted after a while, so make a highlight or export to YouTube.</li>
@@ -118,7 +118,17 @@ export default function RulesPage() {
         <section id="game" aria-labelledby="game-h">
           <h2 id="game-h">5. Game, settings and mods</h2>
           <ul>
-            <li>Minecraft: Java Edition, any version. Enter the exact version when you submit.</li>
+            <li>
+              Minecraft: Java Edition 1.0 or later, on an official release. Enter the exact version when you submit.
+              These aren&rsquo;t allowed, because they aren&rsquo;t stable:
+              <ul>
+                <li>Beta and Alpha releases</li>
+                <li>Snapshots, pre-releases and release candidates</li>
+                <li>April Fools&rsquo; updates</li>
+                <li>Combat tests</li>
+                <li>1.2, 1.3, 1.4, 1.4.1, 1.4.3, 1.5, 1.6, 1.6.3, 1.7, 1.7.1 and 1.7.3, which count as pre-releases</li>
+              </ul>
+            </li>
             <li>Survival mode on Easy, Normal or Hard. You can change difficulty during the run, but never to Peaceful.</li>
             <li>Default world type, singleplayer, cheats off, no bonus chest.</li>
             <li>Any video settings (FOV, render distance, GUI scale and so on). Brightness (gamma) up to 5.0 at most; setting it in <code>options.txt</code> is fine.</li>
@@ -126,7 +136,10 @@ export default function RulesPage() {
             <li>
               Mods: play unmodded, or only with mods that don&rsquo;t change gameplay. Performance mods like Sodium and
               Lithium, SpeedRunIGT or our own <Link className="link" href="/mod">BlockSpeedRun Timer</Link> for timing,
-              and Atum for resetting are fine. Ask before using anything else, and list your mods in the notes.
+              and Atum for resetting are fine. So are SeedQueue, which loads new worlds in the background, and Wall
+              resetting, where you watch several worlds load at once and pick one to play, either on SeedQueue&rsquo;s
+              Wall screen or with several game windows and a tool like Julti or Jingle. Ask before using anything else,
+              and list your mods in the notes.
             </li>
           </ul>
         </section>
