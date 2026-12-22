@@ -9,7 +9,7 @@ import { BlockImage } from "@/components/block-image";
 import { CompareCurve } from "@/components/compare-curve";
 import { RunTime } from "@/components/run-time";
 import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
-import { getBlock, getBlockLeaderboard, getBlockWorldRecords } from "@/lib/queries";
+import { getBlock, getBlockLeaderboard, getBlockWorldRecords, getFirstRunId } from "@/lib/queries";
 import { sharedPlaces } from "@/lib/places";
 import { playerHref } from "@/lib/player-link";
 import { getOpenChallenge } from "@/lib/referrals";
@@ -41,10 +41,11 @@ export default function BlockPage(props: PageProps<"/blocks/[id]">) {
 async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id]">) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const seedType = parseSeedType(sp.seed);
-  const [b, records, runs, me] = await Promise.all([
+  const [b, records, runs, firstRunId, me] = await Promise.all([
     getBlock(id),
     getBlockWorldRecords(id),
     getBlockLeaderboard(id, seedType),
+    getFirstRunId(id, seedType),
     getCurrentUser(),
   ]);
   if (!b) notFound();
@@ -171,7 +172,7 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
                   </span>
                 </span>
                 <Link href={`/runs/${run.id}`} className="row-link">
-                  <RunTime ms={run.timeMs} wr={places[i] === 1 && (i === 0 || "tied")} />
+                  <RunTime ms={run.timeMs} wr={places[i] === 1 && (i === 0 || "tied")} og={run.id === firstRunId} />
                 </Link>
               </li>
             ))}

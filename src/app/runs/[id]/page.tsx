@@ -8,10 +8,11 @@ import { addComment, deleteComment, deleteRun, reportRun, reviewRun, setRunStatu
 import { ActionForm, ConfirmButton } from "@/components/action-form";
 import { BlockImage } from "@/components/block-image";
 import { CompareCurve, type CurveRunner } from "@/components/compare-curve";
+import { OgTag } from "@/components/run-tags";
 import { ShareButtons } from "@/components/share-buttons";
 import { StandingBadge } from "@/components/standing-badge";
 import { getRunsBetween } from "@/lib/daily-challenge";
-import { getComments, getReplacingRun, getReportsForRuns, getRun, getRunStanding, hasReported } from "@/lib/queries";
+import { getComments, getFirstRunId, getReplacingRun, getReportsForRuns, getRun, getRunStanding, hasReported } from "@/lib/queries";
 import { standingLabel, type Standing } from "@/lib/places";
 import { playerHref } from "@/lib/player-link";
 import { displayName, getCurrentUser } from "@/lib/session";
@@ -61,8 +62,9 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
   const isOwner = Boolean(me && run.userId === me.id);
   const isAdmin = me?.role === "admin";
   const isObsolete = run.status === "obsolete";
-  const [standing, reports, alreadyReported, bests, replacedBy] = await Promise.all([
+  const [standing, firstRunId, reports, alreadyReported, bests, replacedBy] = await Promise.all([
     getRunStanding(run),
+    getFirstRunId(block.id, run.seedType),
     isAdmin ? getReportsForRuns([run.id]).then((m) => m.get(run.id) ?? []) : [],
     me && !isOwner ? hasReported(run.id, me.id) : false,
     // Everyone's best on this item and seed type, for the curve; only verified runs get one.
@@ -118,6 +120,7 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
           <div className="row wrap">
             {standing && <StandingBadge standing={standing} />}
             {isObsolete && <span className="badge">Obsolete</span>}
+            {run.id === firstRunId && <OgTag />}
             {(run.status === "flagged" || run.status === "rejected") && (
               <span className="badge badge-danger">{run.status === "flagged" ? "Under review" : "Rejected"}</span>
             )}
