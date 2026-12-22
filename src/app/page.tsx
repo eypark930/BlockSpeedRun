@@ -101,7 +101,7 @@ async function Popular({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
           <Search aria-hidden size={18} />
           <label className="grow">
             <span className="sr-only">Search items</span>
-            <input type="search" name="q" placeholder="Search items, like Diamond or Oak Log" />
+            <input type="search" name="q" placeholder="Item Search" />
           </label>
           {seedType === "set" && <input type="hidden" name="seed" value={seedType} />}
           <button type="submit" className="btn-primary">Search</button>
