@@ -102,7 +102,7 @@ async function NamedPlayer({ params }: Pick<PageProps<"/players/[name]">, "param
                 <Link className="player" href={`/blocks/${block.id}`}>{block.name}</Link>
                 <span className="faint">{formatDate(run.createdAt)} · {run.seedType === "random" ? "Random Seed" : "Set Seed"}</span>
               </span>
-              <Link href={`/runs/${run.id}`} className="row-link"><RunTime ms={run.timeMs} /></Link>
+              <Link href={`/runs/${run.id}`} className="row-link"><RunTime ms={run.timeMs} wr={tiedRecordRunIds.has(run.id) ? "tied" : worldRecordRunIds.has(run.id)} og={firstRunIds.has(run.id)} /></Link>
             </li>
           ))}
         </ul>
