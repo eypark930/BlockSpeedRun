@@ -9,20 +9,20 @@ import { useState } from "react";
  * release's file name.
  */
 const BUILDS: { minecraft: string; mod: string; legacyFabric?: boolean }[] = [
-  { minecraft: "26.4", mod: "1.4.6" },
-  { minecraft: "26.3", mod: "1.4.6+26.3" },
-  { minecraft: "1.21.11", mod: "1.4.6+1.21.11" },
-  { minecraft: "1.21.3", mod: "1.4.6+1.21.3" },
-  { minecraft: "1.21.1", mod: "1.4.6+1.21.1" },
-  { minecraft: "1.20.1", mod: "1.4.6+1.20.1" },
-  { minecraft: "1.16.5", mod: "1.4.6+1.16.5" },
-  { minecraft: "1.16.1", mod: "1.4.6+1.16.1" },
-  { minecraft: "1.15.2", mod: "1.4.6+1.15.2" },
-  { minecraft: "1.14.4", mod: "1.4.6+1.14.4" },
+  { minecraft: "26.4", mod: "1.4.8" },
+  { minecraft: "26.3", mod: "1.4.8+26.3" },
+  { minecraft: "1.21.11", mod: "1.4.8+1.21.11" },
+  { minecraft: "1.21.3", mod: "1.4.8+1.21.3" },
+  { minecraft: "1.21.1", mod: "1.4.8+1.21.1" },
+  { minecraft: "1.20.1", mod: "1.4.8+1.20.1" },
+  { minecraft: "1.16.5", mod: "1.4.8+1.16.5" },
+  { minecraft: "1.16.1", mod: "1.4.8+1.16.1" },
+  { minecraft: "1.15.2", mod: "1.4.8+1.15.2" },
+  { minecraft: "1.14.4", mod: "1.4.8+1.14.4" },
   // Fabric itself starts at 1.14; Legacy Fabric covers these.
-  { minecraft: "1.12.2", mod: "1.4.6+1.12.2", legacyFabric: true },
-  { minecraft: "1.8.9", mod: "1.4.6+1.8.9", legacyFabric: true },
-  { minecraft: "1.7.10", mod: "1.4.6+1.7.10", legacyFabric: true },
+  { minecraft: "1.12.2", mod: "1.4.8+1.12.2", legacyFabric: true },
+  { minecraft: "1.8.9", mod: "1.4.8+1.8.9", legacyFabric: true },
+  { minecraft: "1.7.10", mod: "1.4.8+1.7.10", legacyFabric: true },
 ];
 
 const jarName = (mod: string) => `blockspeedrun-timer-${mod}.jar`;
