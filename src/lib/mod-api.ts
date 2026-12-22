@@ -92,7 +92,10 @@ const runFields = {
   userName: user.name,
 };
 
-/** Every site item with its in-game id, run counts and world record per seed type. */
+/** How many of each board's best times the item list includes. The mod's recap goes up to the top 10. */
+const TOP_TIMES = 10;
+
+/** Every site item with its in-game id, run counts, world record and best times per seed type. */
 export async function listItemsForMod(origin: string) {
   const [blocks, records] = await Promise.all([
     db.select({ id: block.id, name: block.name, category: block.category }).from(block).orderBy(asc(block.name)),
@@ -116,18 +119,27 @@ export async function listItemsForMod(origin: string) {
         u.username, u.name as user_name
       from ranked
       left join ${user} u on u.id = ranked.user_id
-      where ranked.pos = 1`),
+      where ranked.pos <= ${TOP_TIMES}
+      order by ranked.block_id, ranked.seed_type, ranked.pos`),
   ]);
 
-  type WorldRecord = { timeMs: number; time: string; player: string; runs: number };
+  /** `topTimes` starts with the record itself, fastest first. */
+  type WorldRecord = { timeMs: number; time: string; player: string; runs: number; topTimes: number[] };
   const byBlock = new Map<string, Partial<Record<SeedType, WorldRecord>>>();
   for (const r of records) {
     const entry = byBlock.get(r.block_id) ?? {};
+    // Rows come fastest first, so a board's first one is its record.
+    const record = entry[r.seed_type];
+    if (record) {
+      record.topTimes.push(r.time_ms);
+      continue;
+    }
     entry[r.seed_type] = {
       timeMs: r.time_ms,
       time: formatTime(r.time_ms),
       player: r.username || r.user_name || r.player_name,
       runs: Number(r.runs),
+      topTimes: [r.time_ms],
     };
     byBlock.set(r.block_id, entry);
   }
