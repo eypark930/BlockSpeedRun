@@ -81,7 +81,7 @@ async function ItemBrowser({ searchParams }: Pick<PageProps<"/leaderboards">, "s
             <Search aria-hidden size={18} />
             <label className="grow">
               <span className="sr-only">Search items</span>
-              <input type="search" name="q" defaultValue={q} placeholder="Search items, like Diamond or Oak Log" />
+              <input type="search" name="q" defaultValue={q} placeholder="Item Search" />
             </label>
             {category && <input type="hidden" name="category" value={category} />}
             {seedType === "set" && <input type="hidden" name="seed" value={seedType} />}
