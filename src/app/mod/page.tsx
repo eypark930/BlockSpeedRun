@@ -34,6 +34,8 @@ export default function ModPage() {
             <li>Create a new world. If you leave the seed box empty (Random Seed), the timer starts when the world loads. If you type a seed (Set Seed), it waits at 0.000 until you move (or something moves you), look around or press a key in the world.</li>
             <li>The timer shows both <strong>IGT</strong> and <strong>RTA</strong>. IGT stops while the game is paused. See the <Link className="link" href="/rules#timing">timing rules</Link> for which one to submit.</li>
             <li>The timer stops the moment the item is in your inventory, and chat shows your times with a link to submit the run here.</li>
+            <li>Chat then gives you a <strong>recap</strong> of the other items you picked up: any you got faster than the world record, any nobody has a run for yet, and any with a time in the top 5 or 10. The mod never mentions them during the run, and you can turn the records and top times off in the picker.</li>
+            <li>Giving up on a run? Type <code>/endcurrentrun</code> in chat to end it and still get the recap.</li>
             <li>
               The mod never uploads anything. You still record your run and{" "}
               <Link className="link" href="/submit">submit it on the site</Link> with your video.
