@@ -8,6 +8,7 @@ import { BlockImage } from "@/components/block-image";
 import { ObsoleteRuns } from "@/components/obsolete-runs";
 import { PlayerCurve } from "@/components/player-curve";
 import { RecruiterBadge } from "@/components/recruiter-badge";
+import { BadgeCounts } from "@/components/run-tags";
 import { RunTime } from "@/components/run-time";
 import { getPlayerStandings, getUserProfile, isFollowing, listConnections, listHiddenRuns } from "@/lib/queries";
 import { countRecruits } from "@/lib/referrals";
@@ -40,7 +41,7 @@ async function Profile({ params, searchParams }: PageProps<"/profile/[id]">) {
   const tab: Tab = sp.tab === "followers" || sp.tab === "following" ? sp.tab : "runs";
   const [profile, me] = await Promise.all([getUserProfile(id), getCurrentUser()]);
   if (!profile) notFound();
-  const { user, runs, obsoleteRuns, worldRecordRunIds, tiedRecordRunIds, followers, following } = profile;
+  const { user, runs, obsoleteRuns, worldRecordRunIds, tiedRecordRunIds, firstRunIds, followers, following } = profile;
   const isMe = me?.id === user.id;
   const [followingThem, connections, hiddenRuns, standings, recruits] = await Promise.all([
     me && !isMe ? isFollowing(me.id, user.id) : false,
@@ -74,6 +75,7 @@ async function Profile({ params, searchParams }: PageProps<"/profile/[id]">) {
           <div className="row wrap">
             {user.role === "admin" && <span className="badge badge-grass">Admin</span>}
             {user.banned && <span className="badge badge-danger">Banned</span>}
+            <BadgeCounts records={worldRecordRunIds.size} firsts={firstRunIds.size} />
             {recruits > 0 && <RecruiterBadge count={recruits} />}
             <span className="faint">Joined {formatDate(user.createdAt)}</span>
           </div>
@@ -160,7 +162,7 @@ async function Profile({ params, searchParams }: PageProps<"/profile/[id]">) {
                 <BlockImage src={block.imageUrl} name={block.name} size="md" />
                 <div className="item-body">
                   <h2><Link href={`/runs/${run.id}`}>{block.name}</Link></h2>
-                  <RunTime ms={run.timeMs} wr={tiedRecordRunIds.has(run.id) ? "tied" : worldRecordRunIds.has(run.id)} />
+                  <RunTime ms={run.timeMs} wr={tiedRecordRunIds.has(run.id) ? "tied" : worldRecordRunIds.has(run.id)} og={firstRunIds.has(run.id)} />
                   <span className="item-meta">{run.seedType === "random" ? "Random Seed" : "Set Seed"}</span>
                 </div>
               </li>
@@ -187,7 +189,7 @@ async function Profile({ params, searchParams }: PageProps<"/profile/[id]">) {
         </section>
       )}
 
-      <ObsoleteRuns runs={obsoleteRuns} own={isMe} />
+      <ObsoleteRuns runs={obsoleteRuns} firstRunIds={firstRunIds} own={isMe} />
       </>
       )}
     </div>

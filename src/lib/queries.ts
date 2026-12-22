@@ -256,18 +256,48 @@ const worldRecordsCte = sql`
   )`;
 
 /**
+ * The first recorded run on each block and seed type: the earliest submitted that still stands, so
+ * the first world record there. It keeps the title once beaten, even by its own player (obsolete).
+ * Reported and rejected runs don't count.
+ */
+const firstRunsCte = sql`
+  first_runs as (
+    select id, user_id, player_name from (
+      select r.id, r.user_id, r.player_name, row_number() over (
+        partition by r.block_id, r.seed_type order by r.created_at asc, r.id asc
+      ) as n
+      from ${run} r
+      where r.status in ('verified', 'obsolete')
+    )
+    where n = 1
+  )`;
+
+/** The id of the first recorded run on a block and seed type, if it has any. */
+export async function getFirstRunId(blockId: string, seedType: SeedType) {
+  const [row] = await db
+    .select({ id: run.id })
+    .from(run)
+    .where(and(eq(run.blockId, blockId), eq(run.seedType, seedType), inArray(run.status, ["verified", "obsolete"])))
+    .orderBy(asc(run.createdAt), asc(run.id))
+    .limit(1);
+  return row?.id ?? null;
+}
+
+/**
  * Newest verified runs first, for the feed. `is_wr` marks a run that is the current world record
- * on its item and seed type, `is_tied_wr` one that tied it later; `wrOnly` keeps just the former.
+ * on its item and seed type, `is_tied_wr` one that tied it later, `is_og` the first recorded run
+ * there; `wrOnly` keeps just the current records.
  */
 export async function getRecentRuns({ q, wrOnly = false, limit = 100 }: { q?: string; wrOnly?: boolean; limit?: number }) {
   const search = q ? sql`and b.name like ${`%${q}%`}` : sql``;
   const onlyWr = wrOnly ? sql`and ranked.pos = 1` : sql``;
-  return db.all<WorldRecordRow & { is_wr: number; is_tied_wr: number }>(sql`
-    ${worldRecordsCte}
+  return db.all<WorldRecordRow & { is_wr: number; is_tied_wr: number; is_og: number }>(sql`
+    ${worldRecordsCte}, ${firstRunsCte}
     select ranked.id as run_id, b.id as block_id, b.name as block_name, b.category as block_category,
       b.image_url as block_image_url, ranked.time_ms, ranked.seed_type, ranked.minecraft_version,
       ranked.created_at, ranked.player_name, u.id as user_id, u.username, u.name as user_name,
-      (ranked.pos = 1) as is_wr, (ranked.place = 1 and ranked.pos > 1) as is_tied_wr
+      (ranked.pos = 1) as is_wr, (ranked.place = 1 and ranked.pos > 1) as is_tied_wr,
+      ranked.id in (select id from first_runs) as is_og
     from ranked
     join ${block} b on b.id = ranked.block_id
     left join ${user} u on u.id = ranked.user_id
@@ -336,7 +366,7 @@ export async function getUserProfile(id: string) {
     .limit(1);
   if (!u) return null;
 
-  const [runs, obsoleteRuns, [followers], [following], wrRows] = await Promise.all([
+  const [runs, obsoleteRuns, [followers], [following], wrRows, ogRows] = await Promise.all([
     db
       .select({ run, block: { id: block.id, name: block.name, category: block.category, imageUrl: block.imageUrl } })
       .from(run)
@@ -349,6 +379,7 @@ export async function getUserProfile(id: string) {
     db.all<FirstPlaceRow>(sql`
       ${worldRecordsCte}
       select ranked.id as run_id, ranked.pos from ranked where ranked.place = 1 and ranked.user_id = ${id}`),
+    db.all<{ id: string }>(sql`with ${firstRunsCte} select id from first_runs where user_id = ${id}`),
   ]);
 
   return {
@@ -356,6 +387,7 @@ export async function getUserProfile(id: string) {
     runs,
     obsoleteRuns,
     ...splitFirstPlaces(wrRows),
+    firstRunIds: new Set(ogRows.map((r) => r.id)),
     followers: followers.n,
     following: following.n,
   };
@@ -367,7 +399,7 @@ export async function getUserProfile(id: string) {
  */
 export async function getNamedPlayerProfile(name: string) {
   const samePlayer = and(sql`${run.userId} is null`, sql`lower(${run.playerName}) = ${name.toLowerCase()}`);
-  const [runs, obsoleteRuns, wrRows] = await Promise.all([
+  const [runs, obsoleteRuns, wrRows, ogRows] = await Promise.all([
     db
       .select({ run, block: { id: block.id, name: block.name, category: block.category, imageUrl: block.imageUrl } })
       .from(run)
@@ -379,9 +411,18 @@ export async function getNamedPlayerProfile(name: string) {
       ${worldRecordsCte}
       select ranked.id as run_id, ranked.pos from ranked
       where ranked.place = 1 and ranked.user_id is null and lower(ranked.player_name) = ${name.toLowerCase()}`),
+    db.all<{ id: string }>(sql`
+      with ${firstRunsCte}
+      select id from first_runs where user_id is null and lower(player_name) = ${name.toLowerCase()}`),
   ]);
   if (runs.length === 0) return null;
-  return { name: runs[0].run.playerName, runs, obsoleteRuns, ...splitFirstPlaces(wrRows) };
+  return {
+    name: runs[0].run.playerName,
+    runs,
+    obsoleteRuns,
+    ...splitFirstPlaces(wrRows),
+    firstRunIds: new Set(ogRows.map((r) => r.id)),
+  };
 }
 
 /** A player's obsolete runs: ones they have since beaten on the same item and seed type. Newest first. */

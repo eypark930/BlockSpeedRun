@@ -13,7 +13,7 @@ type ObsoleteRun = {
  * A player's runs they have since beaten on the same item and seed type, on their profile. They're
  * off the leaderboards but kept, in case the faster run is ever rejected.
  */
-export function ObsoleteRuns({ runs, own }: { runs: ObsoleteRun[]; own: boolean }) {
+export function ObsoleteRuns({ runs, firstRunIds, own }: { runs: ObsoleteRun[]; firstRunIds: Set<string>; own: boolean }) {
   if (runs.length === 0) return null;
   return (
     <section className="stack" aria-labelledby="obsolete-heading">
@@ -32,7 +32,7 @@ export function ObsoleteRuns({ runs, own }: { runs: ObsoleteRun[]; own: boolean 
                 Obsolete · {formatDate(run.createdAt)} · {run.seedType === "random" ? "Random Seed" : "Set Seed"}
               </span>
             </span>
-            <Link href={`/runs/${run.id}`} className="row-link"><RunTime ms={run.timeMs} /></Link>
+            <Link href={`/runs/${run.id}`} className="row-link"><RunTime ms={run.timeMs} og={firstRunIds.has(run.id)} /></Link>
           </li>
         ))}
       </ul>

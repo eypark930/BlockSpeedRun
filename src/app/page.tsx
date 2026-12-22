@@ -14,7 +14,7 @@ import type { SeedType } from "@/db/schema";
 import { formatDay, getDailyChallenge, getDayRuns, getTopThree, type DailyItem, type DayRun } from "@/lib/daily-challenge";
 import { playerHref } from "@/lib/player-link";
 import { sharedPlaces } from "@/lib/places";
-import { getBlockWorldRecords, getPlayerLeaderboard, getPlayerStandings, getPopularRecords, getSiteStats, listBlocksPage } from "@/lib/queries";
+import { getBlockWorldRecords, getFirstRunId, getPlayerLeaderboard, getPlayerStandings, getPopularRecords, getSiteStats, listBlocksPage } from "@/lib/queries";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { formatTime } from "@/lib/time";
 import {
@@ -191,9 +191,9 @@ type TopRuns = Awaited<ReturnType<typeof getTopThree>>;
 /**
  * A challenge's three places, open ones included, so there's something to chase.
  * `leader` marks first place, e.g. as the world record. Equal times share a place, but the bounty
- * only goes to the first to submit.
+ * only goes to the first to submit. `firstRunId` is the item's first recorded run, which gets the OG tag.
  */
-function TopPlaces({ top, leader }: { top: TopRuns; leader: "wr" | "bounty" | "none" }) {
+function TopPlaces({ top, leader, firstRunId }: { top: TopRuns; leader: "wr" | "bounty" | "none"; firstRunId: string | null }) {
   const slots = [0, 1, 2].map((i) => top[i] ?? null);
   const places = sharedPlaces(top.map((r) => r.time_ms));
   return (
@@ -208,7 +208,7 @@ function TopPlaces({ top, leader }: { top: TopRuns; leader: "wr" | "bounty" | "n
             <Link href={`/runs/${r.run_id}`} className="row-link" aria-label={`${formatTime(r.time_ms)}, view run`}>
               <span className="row">
                 {i === 0 && leader === "bounty" && <span className="badge badge-gold">{WEEKLY_BOUNTY}</span>}
-                <RunTime ms={r.time_ms} wr={leader === "wr" && places[i] === 1 && (i === 0 || "tied")} />
+                <RunTime ms={r.time_ms} wr={leader === "wr" && places[i] === 1 && (i === 0 || "tied")} og={r.run_id === firstRunId} />
               </span>
             </Link>
           </li>
@@ -349,12 +349,13 @@ async function WeeklyChallenge() {
   if (!challenge) return null;
   const { item, week } = challenge;
   const seedType = WEEKLY_SEED_TYPE;
-  const [top, records, weekRuns, viewer, minRuns] = await Promise.all([
+  const [top, records, weekRuns, viewer, minRuns, firstRunId] = await Promise.all([
     getWeeklyTopThree(week, item.id),
     getBlockWorldRecords(item.id),
     getWeekRuns(week, item.id),
     getCurrentUser(),
     getWeeklyMinRuns(),
+    getFirstRunId(item.id, seedType),
   ]);
   const reached = weekRuns.length >= minRuns;
   return (
@@ -378,7 +379,7 @@ async function WeeklyChallenge() {
         <ChallengeItem item={item} seedType={seedType} linkLabel="View leaderboard" records={records} when="This week" />
         <div className="stack-sm">
           <h3 className="daily-top-title">Fastest runs</h3>
-          <TopPlaces top={top} leader={reached ? "bounty" : "none"} />
+          <TopPlaces top={top} leader={reached ? "bounty" : "none"} firstRunId={firstRunId} />
           <SubmitChallengeRun itemId={item.id} seedType={seedType} />
         </div>
       </div>
@@ -396,11 +397,12 @@ async function DailyChallenge() {
   const challenge = await getDailyChallenge();
   if (!challenge) return null;
   const { item, seedType, date } = challenge;
-  const [top, records, dayRuns, viewer] = await Promise.all([
+  const [top, records, dayRuns, viewer, firstRunId] = await Promise.all([
     getTopThree(item.id, seedType),
     getBlockWorldRecords(item.id),
     getDayRuns(item.id, seedType, date),
     getCurrentUser(),
+    getFirstRunId(item.id, seedType),
   ]);
   return (
     <section className="daily" aria-labelledby="daily-title">
@@ -412,7 +414,7 @@ async function DailyChallenge() {
         <ChallengeItem item={item} seedType={seedType} linkLabel="View leaderboard" records={records} when="Today" />
         <div className="stack-sm">
           <h3 className="daily-top-title">Current top 3</h3>
-          <TopPlaces top={top} leader="wr" />
+          <TopPlaces top={top} leader="wr" firstRunId={firstRunId} />
           <SubmitChallengeRun itemId={item.id} seedType={seedType} />
         </div>
       </div>
