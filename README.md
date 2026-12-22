@@ -172,6 +172,7 @@ The connection lives in the Worker's **Settings → Builds**:
 - Deploy command: `npm run db:migrate:deploy && npx opennextjs-cloudflare deploy`
 - Build secrets `DATABASE_URL` and `DATABASE_AUTH_TOKEN`: the production database, for the migration step. Build secrets are separate from the Worker's own secrets, so set them here too. Use a token with read and write access that doesn't expire; once it does, deploys fail until it's replaced
 - Build variable `NEXT_PUBLIC_DISCORD_INVITE_URL`: the Discord invite shown in the header and the BETA note. It's written into the page at build time, so it can't be a Worker secret, and changing it only takes effect after a new build (push to `main`, or **Retry build** on the latest one under **Deployments**).
+- Build variables `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` (starts with `phc_`) and `NEXT_PUBLIC_POSTHOG_HOST` (`https://us.i.posthog.com` or `https://eu.i.posthog.com`): the PostHog project that receives analytics (`src/instrumentation-client.ts`). Also written in at build time. Without the token, analytics are off.
 
 Don't run `npm run deploy` as well: the next push to `main` replaces whatever it deployed anyway. It's only for when Workers Builds is down, and then only after every secret above is set. Building on your own computer is worse for two reasons. OpenNext warns that it isn't fully supported on Windows. And the build copies the values in your local `.env` into the Worker as defaults for any variable that isn't set as a secret, which would upload your development secrets.
 
