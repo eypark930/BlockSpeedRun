@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { ResetPasswordForm } from "./reset-password-form";
 
-export const metadata: Metadata = { title: "Choose a new password" };
+export const metadata: Metadata = {
+  title: "Choose a new password",
+  // The address holds the reset token: pages opened from here learn only which site they came from.
+  referrer: "strict-origin",
+};
 
 export default function ResetPasswordPage() {
   return (
