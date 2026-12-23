@@ -1,16 +1,19 @@
 /**
  * Seeds the local database with the site's categories, every obtainable Minecraft item from
- * scripts/catalog.json. (The rules live in src/app/rules; admins can add notes from Manage → Rules.)
+ * scripts/catalog.json, and every advancement from scripts/advancements.json. (The rules live in src/app/rules; admins can add notes from Manage → Rules.)
  * Safe to re-run: existing rows are left alone, and items are matched by name (aliases and
  * "Diamond Block"/"Block of Diamond" count as the same item), so nothing is added twice.
  *   npm run db:seed              categories and items
  *   npm run db:seed -- --demo    also adds demo players ("demo_…") and runs, for local design work
  */
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { inArray, like } from "drizzle-orm";
 import { db } from "../src/db";
 import { block, category, run, user } from "../src/db/schema";
 import { itemNameKeys, normalizeItemName } from "../src/lib/item-name";
 import { settleObsoleteRuns } from "../src/lib/obsolete-runs";
+import advancements from "./advancements.json";
 import { CATEGORIES, loadCatalog } from "./item-catalog";
 
 const catalog = loadCatalog();
@@ -37,6 +40,36 @@ async function seedBase() {
   for (let i = 0; i < items.length; i += 200) await db.insert(block).values(items.slice(i, i + 200));
 
   console.log(`Seeded categories and ${items.length} new items (Minecraft ${catalog.version}).`);
+  await seedAdvancements();
+}
+
+/** Advancements normally arrive with the migrations; this adds any the database is still missing. */
+async function seedAdvancements() {
+  const have = new Set((await db.select({ id: block.advancementId }).from(block)).map((b) => b.id));
+  const rows = [
+    ...advancements.advancements.map((a) => ({
+      name: a.name,
+      category: "Advancements",
+      description: a.description,
+      imageUrl: spritePath(a.icon),
+      advancementId: a.id,
+    })),
+    ...advancements.boards.map((b) => ({
+      name: b.name,
+      category: "All Advancements",
+      description: `Complete all ${b.count} ${b.name.includes("Achievements") ? "achievements" : "advancements"} in one world`,
+      imageUrl: spritePath("minecraft:nether_star"),
+      advancementId: b.id,
+    })),
+  ].filter((row) => !have.has(row.advancementId));
+  if (rows.length) await db.insert(block).values(rows);
+  console.log(`Seeded ${rows.length} new advancements.`);
+}
+
+/** An item's icon, or null when `npm run sprites` has none for it. */
+function spritePath(itemId: string) {
+  const file = `${itemId.replace("minecraft:", "")}.png`;
+  return existsSync(path.resolve("public/sprites", file)) ? `/sprites/${file}` : null;
 }
 
 /** Fake players and runs, clearly marked, so leaderboards have something to show locally. */

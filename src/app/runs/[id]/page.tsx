@@ -15,6 +15,7 @@ import { getRunsBetween } from "@/lib/daily-challenge";
 import { getComments, getFirstRunId, getReplacingRun, getReportsForRuns, getRun, getRunStanding, hasReported } from "@/lib/queries";
 import { standingLabel, type Standing } from "@/lib/places";
 import { playerHref } from "@/lib/player-link";
+import { goalNoun, goalPast } from "@/lib/advancements";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { challengePath } from "@/lib/share-links";
 import { formatDate, formatTime } from "@/lib/time";
@@ -34,8 +35,8 @@ export async function generateMetadata({ params }: PageProps<"/runs/[id]">): Pro
     title,
     description:
       standing?.place === 1
-        ? `${standingLabel(standing)}: ${who} got ${what}. Watch the Minecraft speedrun and try to beat it.`
-        : `${who} got ${what}, rank #${standing?.place} on BlockSpeedRun. Watch the Minecraft speedrun and try to beat it.`,
+        ? `${standingLabel(standing)}: ${who} ${goalPast(block)} ${what}. Watch the Minecraft speedrun and try to beat it.`
+        : `${who} ${goalPast(block)} ${what}, rank #${standing?.place} on BlockSpeedRun. Watch the Minecraft speedrun and try to beat it.`,
   };
 }
 
@@ -133,7 +134,7 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
         <div role="note" className="notice stack-sm">
           <p>
             This run is obsolete. {isOwner ? "You have" : `${displayName(player, run.playerName)} has`} a faster {seedLabel} run on
-            this item
+            this {goalNoun(block)}
             {replacedBy && <> (<Link className="link" href={`/runs/${replacedBy.id}`}>{formatTime(replacedBy.timeMs)}</Link>)</>}, and
             only each player&rsquo;s fastest run is on the leaderboard.
           </p>
@@ -163,7 +164,7 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
           </p>
           <ShareButtons
             path={challengePath(me!.id, block.id, run.seedType)}
-            text={`I got ${block.name} in ${formatTime(bestMs)} in Minecraft. Can you beat it?`}
+            text={`I ${goalPast(block)} ${block.name} in ${formatTime(bestMs)} in Minecraft. Can you beat it?`}
           />
         </section>
       )}

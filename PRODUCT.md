@@ -14,11 +14,12 @@ Admins (the site's owners) review flagged runs and maintain the block catalog, c
 
 ## Product Purpose
 
-BlockSpeedRun hosts a leaderboard for obtaining any Minecraft block or item. Players pick an item, record a run from world load until the item enters their inventory, submit the time with a video, and compete for the world record on that item. Success is players finding an item they can take a record on, submitting runs, and coming back to defend or chase records.
+BlockSpeedRun hosts a leaderboard for obtaining any Minecraft block or item, or completing any advancement. Players pick an item, record a run from world load until the item enters their inventory, submit the time with a video, and compete for the world record on that item. Success is players finding an item they can take a record on, submitting runs, and coming back to defend or chase records.
 
 ## Positioning
 
-- **Any item, any block:** a leaderboard for every one of roughly 1,700 Minecraft items, so there is always a record within reach.
+- **Any item, any block, any advancement:** a leaderboard for every one of roughly 1,700 Minecraft items and every advancement, so there is always a record within reach.
+- **All Advancements:** a leaderboard for completing every advancement in one world, one per group of Minecraft versions with the same list.
 - **Instant submissions:** runs go live immediately; the community reports suspicious runs, which hides them until an admin reviews them. There is no wait for a moderator.
 - **Quick, bite-sized runs:** most runs last seconds to minutes, so anyone can try one in a single sitting.
 - **Community and social:** following players, a feed of new runs with world records marked, comments on runs, and Lucky Spin random challenges.
@@ -26,7 +27,7 @@ BlockSpeedRun hosts a leaderboard for obtaining any Minecraft block or item. Pla
 ## Operating Context
 
 - Players record runs in Minecraft and upload the video elsewhere (usually YouTube), then submit the link with their time, Minecraft version, seed type (random or set seed) and optional seed and notes.
-- Each item has separate random-seed and set-seed leaderboards. Leaderboards list every verified run, so a player can appear more than once; the fastest is the world record.
+- Each item and advancement has separate random-seed and set-seed leaderboards. Leaderboards list every verified run, so a player can appear more than once; the fastest is the world record.
 - Players are ranked site-wide by the number of world records they hold (combined, random seed, set seed).
 - The rules follow speedrun.com conventions (F3 screen shown, approved mods, Random Seed timed from world load, Set Seed from first input or movement, spawn X/Z choosable with the timer mod on Set Seed only). They live in the Rules page code; admins add extra notes below them on the site.
 - The community gathers in a Discord server, which is also where players report bugs. The site is labelled beta.

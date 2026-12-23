@@ -9,6 +9,7 @@ import { BlockImage } from "@/components/block-image";
 import { CompareCurve } from "@/components/compare-curve";
 import { RunTime } from "@/components/run-time";
 import { SeedTabs, parseSeedType } from "@/components/seed-tabs";
+import { goalNoun, goalVerb } from "@/lib/advancements";
 import { getBlock, getBlockLeaderboard, getBlockWorldRecords, getFirstRunId } from "@/lib/queries";
 import { sharedPlaces } from "@/lib/places";
 import { playerHref } from "@/lib/player-link";
@@ -19,14 +20,14 @@ import { formatDate, formatTime } from "@/lib/time";
 export async function generateMetadata({ params }: PageProps<"/blocks/[id]">): Promise<Metadata> {
   const { id } = await params;
   const [b, records] = await Promise.all([getBlock(id), getBlockWorldRecords(id)]);
-  if (!b) return { title: "Item not found" };
+  if (!b) return { title: "Leaderboard not found" };
   const wr = records.random ?? records.set;
   const holder = wr && displayName({ username: wr.username, name: wr.user_name }, wr.player_name);
   return {
     title: `${b.name} Leaderboard`,
     description: wr
-      ? `The fastest way to get ${b.name} in Minecraft: ${formatTime(wr.time_ms)} by ${holder} (${wr.seed_type} seed). Watch the run and try to beat it.`
-      : `No one holds the speedrun record for getting ${b.name} in Minecraft yet. Submit the first run and it's yours.`,
+      ? `The fastest way to ${goalVerb(b).toLowerCase()} ${b.name} in Minecraft: ${formatTime(wr.time_ms)} by ${holder} (${wr.seed_type} seed). Watch the run and try to beat it.`
+      : `No one holds the speedrun record for ${b.advancementId ? "completing" : "getting"} ${b.name} in Minecraft yet. Submit the first run and it's yours.`,
   };
 }
 
@@ -77,7 +78,7 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
     <div className="stack-lg">
       <div className="stack">
         <nav className="breadcrumb" aria-label="Breadcrumb">
-          <Link href="/leaderboards">All items</Link>
+          <Link href="/leaderboards">All leaderboards</Link>
           {b.category && (
             <>
               <ChevronRight aria-hidden size={14} />
@@ -124,7 +125,7 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
       <div className="row wrap spread">
         <SeedTabs basePath={`/blocks/${b.id}`} current={seedType} />
         <div className="row">
-          {me?.role === "admin" && <Link className="btn btn-ghost" href={`/admin/blocks?edit=${b.id}`}>Edit item</Link>}
+          {me?.role === "admin" && <Link className="btn btn-ghost" href={`/admin/blocks?edit=${b.id}`}>Edit {goalNoun(b)}</Link>}
           {!me && (
             <Link className="btn btn-primary" rel="nofollow" href={`/login?next=${encodeURIComponent(`/blocks/${b.id}`)}`}>Log in to submit a run</Link>
           )}
@@ -138,7 +139,7 @@ async function BlockLeaderboard({ params, searchParams }: PageProps<"/blocks/[id
             Your run goes on the leaderboard straight away. Check the <Link className="link" href="/rules">rules</Link> first:
             runs that break them can be reported and removed.
           </p>
-          <RunForm action={submitRun} blockId={b.id} seedType={seedType} submitLabel="Submit run" />
+          <RunForm action={submitRun} blockId={b.id} goal={b} seedType={seedType} submitLabel="Submit run" />
         </details>
       )}
 

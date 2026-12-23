@@ -6,13 +6,14 @@ import { submitRun } from "@/app/actions";
 import { BlockImage } from "@/components/block-image";
 import { RunForm } from "@/components/run-form";
 import { parseSeedType } from "@/components/seed-tabs";
+import { goalNoun } from "@/lib/advancements";
 import { getBlock, getBlockWorldRecords, listBlocksPage } from "@/lib/queries";
 import { requireUser } from "@/lib/session";
 import { formatTime } from "@/lib/time";
 
 export const metadata: Metadata = {
   title: "Submit a run",
-  description: "Submit your Minecraft item speedrun. It goes on the leaderboard straight away.",
+  description: "Submit your Minecraft speedrun. It goes on the leaderboard straight away.",
 };
 
 export default function SubmitPage({ searchParams }: PageProps<"/submit">) {
@@ -20,7 +21,7 @@ export default function SubmitPage({ searchParams }: PageProps<"/submit">) {
     <div className="stack-lg" style={{ maxWidth: "52rem" }}>
       <section className="page-intro">
         <h1>Submit a run</h1>
-        <p>Pick the item you got, then enter your time and video. Your run goes live on the leaderboard straight away.</p>
+        <p>Pick the item you got or the advancement you completed, then enter your time and video. Your run goes live on the leaderboard straight away.</p>
       </section>
       <Suspense fallback={<p className="muted">Loading…</p>}>
         <SubmitFlow searchParams={searchParams} />
@@ -42,7 +43,7 @@ async function SubmitFlow({ searchParams }: Pick<PageProps<"/submit">, "searchPa
     const records = await getBlockWorldRecords(item.id);
     return (
       <div className="stack">
-        <Link className="breadcrumb" href="/submit"><ChevronLeft aria-hidden size={14} /> Choose a different item</Link>
+        <Link className="breadcrumb" href="/submit"><ChevronLeft aria-hidden size={14} /> Choose a different {goalNoun(item)}</Link>
         <div className="panel stack">
           <div className="row">
             <BlockImage src={item.imageUrl} name={item.name} size="md" />
@@ -57,7 +58,7 @@ async function SubmitFlow({ searchParams }: Pick<PageProps<"/submit">, "searchPa
           <p className="muted">
             Not sure about something? Read the <Link className="link" href="/rules">rules</Link>.
           </p>
-          <RunForm action={submitRun} blockId={item.id} seedType={seedType} submitLabel="Submit run" />
+          <RunForm action={submitRun} blockId={item.id} goal={item} seedType={seedType} submitLabel="Submit run" />
         </div>
       </div>
     );
@@ -68,15 +69,15 @@ async function SubmitFlow({ searchParams }: Pick<PageProps<"/submit">, "searchPa
     <div className="stack">
       <form role="search" className="search" action="/submit">
         <Search aria-hidden size={18} />
-        <input type="search" name="q" defaultValue={q} placeholder="Search for an item, e.g. Diamond Block" aria-label="Search items" autoFocus />
+        <input type="search" name="q" defaultValue={q} placeholder="Search for an item or advancement, e.g. Diamond Block" aria-label="Search items and advancements" autoFocus />
         <button type="submit" className="btn-primary">Search</button>
       </form>
       <p className="faint">
-        {q ? `${total} ${total === 1 ? "item matches" : "items match"} “${q}”` : "Most-run items. Search to find any of them."}
+        {q ? `${total} ${total === 1 ? "match" : "matches"} for “${q}”` : "The most-run items and advancements. Search to find any of them."}
         {total > items.length && ` Showing the first ${items.length}.`}
       </p>
       {items.length === 0 ? (
-        <div className="panel"><p className="muted">No items match that search. Try a shorter name.</p></div>
+        <div className="panel"><p className="muted">Nothing matches that search. Try a shorter name.</p></div>
       ) : (
         <ul className="pick-list">
           {items.map((b) => (

@@ -14,6 +14,7 @@ import type { SeedType } from "@/db/schema";
 import { formatDay, getDailyChallenge, getDayRuns, getTopThree, type DailyItem, type DayRun } from "@/lib/daily-challenge";
 import { playerHref } from "@/lib/player-link";
 import { sharedPlaces } from "@/lib/places";
+import { goalNoun, goalVerb } from "@/lib/advancements";
 import { getBlockWorldRecords, getFirstRunId, getPlayerLeaderboard, getPlayerStandings, getPopularRecords, getSiteStats, listBlocksPage } from "@/lib/queries";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { formatTime } from "@/lib/time";
@@ -38,7 +39,7 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
     <div className="stack-lg">
       <BiomePanorama overlay={<MigrationNotice />}>
         <h1>Minecraft Item Speedruns</h1>
-        <p>Race to obtain any Minecraft block or item. Submit your times, compete on leaderboards, and become the fastest.</p>
+        <p>Race to obtain any Minecraft block or item, or complete any advancement. Submit your times, compete on leaderboards, and become the fastest.</p>
         <Suspense>
           <BountyLink />
         </Suspense>
@@ -100,22 +101,22 @@ async function Popular({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
         <form role="search" className="search" action="/leaderboards">
           <Search aria-hidden size={18} />
           <label className="grow">
-            <span className="sr-only">Search items</span>
-            <input type="search" name="q" placeholder="Item Search" />
+            <span className="sr-only">Search items and advancements</span>
+            <input type="search" name="q" placeholder="Search items and advancements" />
           </label>
           {seedType === "set" && <input type="hidden" name="seed" value={seedType} />}
           <button type="submit" className="btn-primary">Search</button>
         </form>
         <p className="faint">
-          {stats.blocks.toLocaleString()} items · {stats.runs.toLocaleString()} {stats.runs === 1 ? "submission" : "submissions"}
+          {stats.items.toLocaleString()} items · {stats.advancements.toLocaleString()} advancements · {stats.runs.toLocaleString()} {stats.runs === 1 ? "submission" : "submissions"}
         </p>
       </div>
 
       {blocks.length === 0 ? (
         <div className="panel stack-sm">
           <h2>No {seedLabel} runs yet</h2>
-          <p className="muted">Once players submit {seedLabel} runs, the most popular items show up here.</p>
-          <Link className="link" href={browseHref}>Browse all items</Link>
+          <p className="muted">Once players submit {seedLabel} runs, the most popular items and advancements show up here.</p>
+          <Link className="link" href={browseHref}>Browse all items and advancements</Link>
         </div>
       ) : (
         <>
@@ -130,7 +131,7 @@ async function Popular({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
           <div className="pager">
             <p className="pager-summary">Top {blocks.length} by {seedLabel} submissions</p>
             <Link className="btn" href={browseHref}>
-              Browse all {stats.blocks.toLocaleString()} items <ChevronRight size={16} aria-hidden />
+              Browse all items and advancements <ChevronRight size={16} aria-hidden />
             </Link>
           </div>
         </>
@@ -265,7 +266,7 @@ function ChallengeItem({
       </Link>
       <div className="stack-sm">
         <h3>
-          <Link href={href}>Obtain {item.name}</Link>
+          <Link href={href}>{goalVerb(item)} {item.name}</Link>
         </h3>
         <span className="muted">{when ? `${when} on ` : ""}{seedType === "set" ? "Set Seed" : "Random Seed"}</span>
         {records && (
@@ -369,8 +370,8 @@ async function WeeklyChallenge() {
         <p className="weekly-left"><span className="time">{timeLeft(week)}</span> left</p>
         <MinimumRuns runs={weekRuns.length} minRuns={minRuns} />
         <p className="faint">
-          Goes to whoever holds the fastest verified Random Seed run on this item when the week ends, as long as the
-          item gets at least {runsLabel(minRuns)} this week. Each player&rsquo;s best run counts once toward the{" "}
+          Goes to whoever holds the fastest verified Random Seed run on this {goalNoun(item)} when the week ends, as long
+          as it gets at least {runsLabel(minRuns)} this week. Each player&rsquo;s best run counts once toward the{" "}
           {minRuns}, and only runs submitted this week count. Older runs can still win, and a tie goes to whoever
           submitted first.
         </p>
@@ -408,7 +409,7 @@ async function DailyChallenge() {
     <section className="daily" aria-labelledby="daily-title">
       <div className="row wrap spread">
         <h2 id="daily-title" className="row"><CalendarDays aria-hidden /> Daily challenge</h2>
-        <span className="faint">{formatDay(date)} · a new item every day at 00:00 UTC</span>
+        <span className="faint">{formatDay(date)} · a new challenge every day at 00:00 UTC</span>
       </div>
       <div className="daily-body">
         <ChallengeItem item={item} seedType={seedType} linkLabel="View leaderboard" records={records} when="Today" />

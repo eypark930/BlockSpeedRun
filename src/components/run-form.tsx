@@ -1,5 +1,6 @@
 import type { FormState } from "@/app/actions";
 import type { SeedType } from "@/db/schema";
+import { goalEnd } from "@/lib/advancements";
 import { ActionForm } from "./action-form";
 
 type RunDefaults = {
@@ -26,12 +27,15 @@ function splitMs(ms: number | undefined) {
 export function RunForm({
   action,
   blockId,
+  goal,
   run,
   seedType = "random",
   submitLabel,
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   blockId?: string;
+  /** What the run is for, which decides what stops the clock. */
+  goal: { advancementId: string | null };
   run?: RunDefaults;
   seedType?: SeedType;
   submitLabel: string;
@@ -49,7 +53,7 @@ export function RunForm({
           <label>Seconds<input type="number" name="seconds" min={0} max={59} inputMode="numeric" placeholder="0" defaultValue={t.s} /></label>
           <label>Milliseconds<input type="number" name="milliseconds" min={0} max={999} inputMode="numeric" placeholder="000" defaultValue={t.ms} /></label>
         </div>
-        <small className="faint">Random Seed: time from when the world loads. Set Seed: time from your first input or movement. Both end when the item is in your inventory.</small>
+        <small className="faint">Random Seed: time from when the world loads. Set Seed: time from your first input or movement. Both end when {goalEnd(goal)}.</small>
       </fieldset>
       <div className="form-grid">
         <label>

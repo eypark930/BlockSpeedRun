@@ -51,7 +51,8 @@ async function DailyManager({ searchParams }: Pick<PageProps<"/admin/daily">, "s
       <section className="stack panel" id="plan" aria-labelledby="plan-heading">
         <h2 id="plan-heading">{editing ? `Change ${formatDay(formDate)}` : "Plan a day"}</h2>
         <p className="faint">
-          Days run on UTC: a new challenge starts at 00:00 UTC. Leave the item empty to give that day a random item.
+          Days run on UTC: a new challenge starts at 00:00 UTC. Pick any item or
+          advancement, or leave it empty to give that day a random item. Random days never pick an advancement.
         </p>
         <ActionForm key={formDate} action={saveDailyChallenge} submitLabel="Save" successMessage="Saved." className="row wrap daily-form">
           <label>
@@ -59,7 +60,7 @@ async function DailyManager({ searchParams }: Pick<PageProps<"/admin/daily">, "s
             <input type="date" name="date" required min={today} max={utcDate(366)} defaultValue={formDate} />
           </label>
           <label className="grow">
-            Item
+            Item or advancement
             <input
               name="item"
               list="daily-items"
@@ -101,7 +102,7 @@ async function DailyManager({ searchParams }: Pick<PageProps<"/admin/daily">, "s
                   </span>
                 </div>
                 <span className={isPlanned ? "badge badge-grass" : "badge"}>{isPlanned ? "Planned" : "Random"}</span>
-                <Link className="btn btn-sm" href={`/admin/daily?date=${date}#plan`}>{isPlanned ? "Change" : "Pick item"}</Link>
+                <Link className="btn btn-sm" href={`/admin/daily?date=${date}#plan`}>{isPlanned ? "Change" : "Pick"}</Link>
                 {day && (
                   <form action={clearDailyChallenge.bind(null, date)}>
                     <ConfirmButton label="Make random" confirm={`Go back to a random item on ${formatDay(date)}?`} />

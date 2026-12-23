@@ -39,7 +39,7 @@ async function EditRun({ params }: PageProps<"/runs/[id]/edit">) {
         {run.userId !== me.id && <p className="notice">You&rsquo;re editing another player&rsquo;s run as an admin.</p>}
       </div>
       <div className="panel">
-        <RunForm action={updateRun} run={run} submitLabel="Save changes" />
+        <RunForm action={updateRun} run={run} goal={block} submitLabel="Save changes" />
       </div>
     </>
   );

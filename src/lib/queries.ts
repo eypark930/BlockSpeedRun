@@ -27,10 +27,10 @@ const publicUser = {
 
 export async function getSiteStats() {
   const [[blocks], [runs]] = await Promise.all([
-    db.select({ n: count() }).from(block),
+    db.select({ all: count(), advancements: count(block.advancementId) }).from(block),
     db.select({ n: count() }).from(run).where(eq(run.status, "verified")),
   ]);
-  return { blocks: blocks.n, runs: runs.n };
+  return { items: blocks.all - blocks.advancements, advancements: blocks.advancements, runs: runs.n };
 }
 
 export function listCategories() {

@@ -1,5 +1,5 @@
 import "server-only";
-import { asc, count, eq, gte, sql } from "drizzle-orm";
+import { asc, count, eq, gte, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { block, dailyChallenge, run, user, type SeedType } from "@/db/schema";
 
@@ -27,7 +27,8 @@ export function formatDay(date: string) {
   });
 }
 
-export type DailyItem = { id: string; name: string; imageUrl: string | null };
+/** `advancementId` is null for a block or item (see src/lib/advancements.ts). */
+export type DailyItem = { id: string; name: string; imageUrl: string | null; advancementId: string | null };
 export type DailyChallenge = { date: string; item: DailyItem; seedType: SeedType; scheduled: boolean };
 
 /** FNV-1a, so a date always maps to the same number. */
@@ -40,15 +41,19 @@ function hash(text: string) {
   return h >>> 0;
 }
 
-export const itemColumns = { id: block.id, name: block.name, imageUrl: block.imageUrl };
+export const itemColumns = { id: block.id, name: block.name, imageUrl: block.imageUrl, advancementId: block.advancementId };
 
-/** The item a random day gets. Stays the same unless items are added or removed. */
+/**
+ * The item a random day gets. Stays the same unless items are added or removed. Never an
+ * advancement: those are challenges only when an admin picks one.
+ */
 export async function randomItemFor(date: string): Promise<DailyItem | null> {
-  const [{ n }] = await db.select({ n: count() }).from(block);
+  const [{ n }] = await db.select({ n: count() }).from(block).where(isNull(block.advancementId));
   if (n === 0) return null;
   const [item] = await db
     .select(itemColumns)
     .from(block)
+    .where(isNull(block.advancementId))
     .orderBy(asc(block.id))
     .limit(1)
     .offset(hash(`daily:${date}`) % n);

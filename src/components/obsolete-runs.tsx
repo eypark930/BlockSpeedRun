@@ -19,7 +19,7 @@ export function ObsoleteRuns({ runs, firstRunIds, own }: { runs: ObsoleteRun[]; 
     <section className="stack" aria-labelledby="obsolete-heading">
       <h2 id="obsolete-heading">Obsolete runs <span className="faint">{runs.length}</span></h2>
       <p className="muted">
-        Beaten by a faster run of {own ? "yours" : "theirs"} on the same item, so they&rsquo;re off the leaderboards. Each one
+        Beaten by a faster run of {own ? "yours" : "theirs"} on the same leaderboard, so they&rsquo;re off the leaderboards. Each one
         goes back on if the run that beat it is rejected.
       </p>
       <ul className="rows">

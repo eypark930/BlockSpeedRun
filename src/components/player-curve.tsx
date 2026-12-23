@@ -44,7 +44,7 @@ export function PlayerCurve({
           <p className="daily-percent">
             {subject.kind === "board"
               ? "No players share a leaderboard yet, so there’s nothing to compare."
-              : `No one else has run the same items as ${own ? "you" : "this player"} yet, so there’s nothing to compare.`}
+              : `No one else has run the same items or advancements as ${own ? "you" : "this player"} yet, so there’s nothing to compare.`}
           </p>
         </div>
       </div>
@@ -63,7 +63,7 @@ export function PlayerCurve({
       </>
     );
   } else if (subject.kind === "board" && subject.viewerId) {
-    headline = <>Submit runs on items other players have run to see how you compare.</>;
+    headline = <>Submit runs on leaderboards other players have run to see how you compare.</>;
   } else {
     headline = (
       <>

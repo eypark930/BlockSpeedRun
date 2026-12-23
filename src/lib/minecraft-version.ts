@@ -1,5 +1,5 @@
 /*
- * Which Minecraft versions runs may be played on (rules, section 5): official Java Edition
+ * Which Minecraft versions runs may be played on (rules, section 6): official Java Edition
  * releases from 1.0 on. Beta, Alpha, snapshots, pre-releases, release candidates, April Fools'
  * updates and combat tests are out, because they aren't stable.
  */

@@ -32,7 +32,8 @@ export const category = sqliteTable("category", {
   createdAt: createdAt(),
 });
 
-// A block or item people race to obtain. `category` stores the category name, as Base44 did.
+// A block or item people race to obtain, or an advancement they race to complete. `category` stores
+// the category name, as Base44 did.
 export const block = sqliteTable(
   "block",
   {
@@ -41,9 +42,17 @@ export const block = sqliteTable(
     category: text("category").notNull().default(""),
     imageUrl: text("image_url"),
     description: text("description"),
+    // Null for blocks and items. An advancement's in-game id ("minecraft:story/mine_diamond",
+    // "achievement.diamonds" before 1.12), or "all:<version>" for an All Advancements board
+    // (see scripts/advancements.json).
+    advancementId: text("advancement_id"),
     createdAt: createdAt(),
   },
-  (t) => [index("block_category_idx").on(t.category), index("block_name_idx").on(t.name)],
+  (t) => [
+    index("block_category_idx").on(t.category),
+    index("block_name_idx").on(t.name),
+    uniqueIndex("block_advancement_idx").on(t.advancementId),
+  ],
 );
 
 export const run = sqliteTable(

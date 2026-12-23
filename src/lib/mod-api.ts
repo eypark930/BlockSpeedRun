@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { block, run, user, type SeedType } from "@/db/schema";
 import { itemNameKeys, normalizeItemName } from "@/lib/item-name";
@@ -10,7 +10,7 @@ import catalog from "../../scripts/catalog.json";
 /**
  * Read-only data for the BlockSpeedRun Minecraft mod (`/api/v1/...`). Items on the site are stored
  * by name, so each one is matched to its in-game id (`minecraft:clay_ball`) through the catalog,
- * the same way names are matched on import.
+ * the same way names are matched on import. Advancements carry their in-game id themselves.
  */
 
 const itemIdByName = new Map<string, string>();
@@ -31,9 +31,21 @@ export function itemIdFor(name: string): string | null {
 /** The site item for a Minecraft item id (e.g. "minecraft:clay_ball"), if the site lists it. */
 export async function findBlockByItemId(itemId: string) {
   const wanted = itemId.includes(":") ? itemId : `minecraft:${itemId}`;
-  const blocks = await db.select().from(block).orderBy(asc(block.createdAt));
+  const blocks = await db.select().from(block).where(isNull(block.advancementId)).orderBy(asc(block.createdAt));
   return blocks.find((b) => itemIdFor(b.name) === wanted) ?? null;
 }
+
+/** The site board for an advancement id, e.g. "minecraft:story/mine_diamond" or "all:1.16". */
+export async function findBlockByAdvancementId(advancementId: string) {
+  const [row] = await db.select().from(block).where(eq(block.advancementId, advancementId)).limit(1);
+  return row ?? null;
+}
+
+/** A block row's in-game id: an item id or an advancement id, never both. */
+const gameIds = (b: { name: string; advancementId: string | null }) => ({
+  itemId: b.advancementId ? null : itemIdFor(b.name),
+  advancementId: b.advancementId,
+});
 
 export async function findBlockById(id: string) {
   const [row] = await db.select().from(block).where(eq(block.id, id)).limit(1);
@@ -95,10 +107,13 @@ const runFields = {
 /** How many of each board's best times the item list includes. The mod's recap goes up to the top 10. */
 const TOP_TIMES = 10;
 
-/** Every site item with its in-game id, run counts, world record and best times per seed type. */
+/**
+ * Every site item with its in-game id, run counts, world record and best times per seed type.
+ * Advancements are listed apart, so versions of the mod from before them still get only items.
+ */
 export async function listItemsForMod(origin: string) {
   const [blocks, records] = await Promise.all([
-    db.select({ id: block.id, name: block.name, category: block.category }).from(block).orderBy(asc(block.name)),
+    db.select({ id: block.id, name: block.name, category: block.category, advancementId: block.advancementId }).from(block).orderBy(asc(block.name)),
     db.all<{
       block_id: string;
       seed_type: SeedType;
@@ -144,23 +159,24 @@ export async function listItemsForMod(origin: string) {
     byBlock.set(r.block_id, entry);
   }
 
-  return blocks.map((b) => {
+  const entries = blocks.map((b) => {
     const rec = byBlock.get(b.id) ?? {};
     return {
       id: b.id,
       name: b.name,
-      itemId: itemIdFor(b.name),
+      ...gameIds(b),
       category: b.category,
       url: `${origin}/blocks/${b.id}`,
       records: { random: rec.random ?? null, set: rec.set ?? null },
     };
   });
+  return { items: entries.filter((b) => !b.advancementId), advancements: entries.filter((b) => b.advancementId) };
 }
 
-/** The ranked leaderboard (fastest first) and the newest runs for one item and seed type. */
+/** The ranked leaderboard (fastest first) and the newest runs for one item or advancement and seed type. */
 export async function getLeaderboardForMod(
   origin: string,
-  b: { id: string; name: string; category: string },
+  b: { id: string; name: string; category: string; advancementId: string | null },
   seedType: SeedType,
   limit: number,
 ) {
@@ -189,7 +205,7 @@ export async function getLeaderboardForMod(
     item: {
       id: b.id,
       name: b.name,
-      itemId: itemIdFor(b.name),
+      ...gameIds(b),
       category: b.category,
       url: `${origin}/blocks/${b.id}?seed=${seedType}`,
     },
@@ -201,10 +217,10 @@ export async function getLeaderboardForMod(
   };
 }
 
-/** The newest verified runs across every item. */
+/** The newest verified runs across every item and advancement. */
 export async function getRecentRunsForMod(origin: string, limit: number, seedType?: SeedType) {
   const rows = await db
-    .select({ ...runFields, blockId: block.id, blockName: block.name })
+    .select({ ...runFields, blockId: block.id, blockName: block.name, advancementId: block.advancementId })
     .from(run)
     .innerJoin(block, eq(block.id, run.blockId))
     .leftJoin(user, eq(user.id, run.userId))
@@ -213,7 +229,7 @@ export async function getRecentRunsForMod(origin: string, limit: number, seedTyp
     .limit(limit);
   return rows.map((r) => ({
     ...toApiRun(origin, r),
-    item: { id: r.blockId, name: r.blockName, itemId: itemIdFor(r.blockName) },
+    item: { id: r.blockId, name: r.blockName, ...gameIds({ name: r.blockName, advancementId: r.advancementId }) },
   }));
 }
 

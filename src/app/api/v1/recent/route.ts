@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { apiJson, getRecentRunsForMod, parseLimit } from "@/lib/mod-api";
 
-/** GET /api/v1/recent?limit=20[&seed=random|set]: the newest verified runs across every item. */
+/** GET /api/v1/recent?limit=20[&seed=random|set]: the newest verified runs across every item and advancement. */
 export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
   const seed = sp.get("seed");

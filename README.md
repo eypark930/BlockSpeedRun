@@ -1,6 +1,6 @@
 # BlockSpeedRun
 
-Minecraft item speedrunning: race to obtain any block or item, submit your time, and hold the world record.
+Minecraft item speedrunning: race to obtain any block or item or complete any advancement, submit your time, and hold the world record.
 This is the rebuild of the original Base44 site (blockspeedrun.com). It covers the site's full feature set;
 the visual design is deliberately bare (wireframe CSS in `src/app/globals.css`) and comes next.
 
@@ -20,7 +20,7 @@ cp .env.example .env          # then set BETTER_AUTH_SECRET (npx @better-auth/cl
 npm run dev                   # http://localhost:3000
 ```
 
-The first `npm run dev` creates `data/local.db` from `data/demo.db`, the committed demo database: every item, the 14 categories and the runs imported from the old site, with no accounts. If you already have a `data/local.db`, run `npm run db:demo` to replace it (it keeps a `.bak` copy). To start from an empty database instead, run `npm run db:migrate` and `npm run db:seed` before the first `npm run dev`.
+The first `npm run dev` creates `data/local.db` from `data/demo.db`, the committed demo database: every item, the categories and the runs imported from the old site, with no accounts. If you already have a `data/local.db`, run `npm run db:demo` to replace it (it keeps a `.bak` copy). To start from an empty database instead, run `npm run db:migrate` and `npm run db:seed` before the first `npm run dev`.
 
 Sign up on `/login`, then make yourself an admin:
 
@@ -39,12 +39,12 @@ npm run make-admin -- you@example.com
 | `npm run db:migrate` | Apply migrations |
 | `npm run db:migrate:deploy` | Apply migrations to the database at `DATABASE_URL`, failing if it isn't set. Cloudflare runs it before each deploy (see [Deploying](#deploying)) |
 | `npm run db:studio` | Browse the database |
-| `npm run db:seed` | Seed categories, every obtainable item in `scripts/catalog.json` (Minecraft 26.4) and settings (safe to re-run) |
+| `npm run db:seed` | Seed categories, every obtainable item in `scripts/catalog.json` (Minecraft 26.4), every advancement in `scripts/advancements.json` and settings (safe to re-run) |
 | `npm run db:seed -- --demo` | Also add fake `demo_…` players and runs, for local design work only |
 | `npm run db:demo` | Replace `data/local.db` with the committed demo database (backs up the old one to `.bak`) |
 | `npm run db:snapshot` | Write `data/demo.db` from `data/local.db`, keeping items, categories, runs and settings and dropping every account; commit it to update the demo |
 | `npm run db:copy [-- <file>]` | Copy `data/demo.db` (or another file) into a new, empty database at `DATABASE_URL`, such as Turso; see [Deploying to Cloudflare](#deploying-to-cloudflare) |
-| `npm run db:categories` | Put every block in its catalog category and set up the 14 category tabs (run after an import or a category change) |
+| `npm run db:categories` | Put every block in its catalog category and set up the category tabs (run after an import or a category change) |
 | `npm run sprites` | Copy Minecraft item icons into `public/sprites` (runs before dev and build) |
 | `npm run make-admin -- <email>` | Give an account the admin role |
 | `npm run import:base44 [-- <dir>]` | Import data exported from Base44 (see below) |
@@ -56,7 +56,7 @@ npm run make-admin -- you@example.com
 | Route | Old Base44 URL | Purpose |
 | --- | --- | --- |
 | `/` | `/Home` | Stats, search, category tabs, block grid with world-record times |
-| `/submit` | | Pick an item, then submit a run (also possible from each item page) |
+| `/submit` | | Pick an item or advancement, then submit a run (also possible from each item page) |
 | `/blocks/[id]` | `/BlockLeaderboard?id=` | Block leaderboard by seed type (random / set), submit a run |
 | `/runs/[id]` | `/RunDetails?id=` | Video (YouTube, Twitch, Streamable, Bilibili or a video file), run details, rank, comments, report; admins see report reasons and verify, reject (with a reason) or delete |
 | `/runs/[id]/edit` | | The runner (or an admin) edits a run |
@@ -70,7 +70,7 @@ npm run make-admin -- you@example.com
 | `/rules`, `/tips` (+ `/edit`) | `/Rules`, `/Tips` | Admin-editable site copy |
 | `/admin` | `/ManageRuns` | Review queue: reported runs with their report reasons, search, bulk verify/reject |
 | `/admin/users` | | Players: search, make or remove admins, ban (optionally hiding their runs), lift bans, restore runs, log out everywhere, delete |
-| `/admin/blocks`, `/admin/categories` | | Manage items and categories |
+| `/admin/blocks`, `/admin/categories` | | Manage items, advancements and categories |
 | `/uploads/…` | | Serves uploaded images from R2 (`/media/[id]` serves any kept in the `upload` table) |
 | `/login` | | Log in or sign up |
 
@@ -81,6 +81,7 @@ The header also has the Discord link (`NEXT_PUBLIC_DISCORD_INVITE_URL`), the BET
 
 - **Runs publish immediately** as `verified`, as on the old site. A report sets a run to `flagged`, which hides it from leaderboards until an admin verifies or rejects it in Manage.
 - **World record** = the fastest verified run on a block for a seed type (ties go to the earlier run). Equal times share a rank and the next ranks are skipped (1, 1, 3). A run that matches the record later is shown as "Tied WR", but only the earlier run counts as a world record on profiles and the Players page, and a tie sends no notification or Discord post. Leaderboards list every verified run, so a player can appear more than once.
+- **Advancements** are rows of the `block` table with an `advancement_id`, so they share leaderboards, badges, submissions and the daily and weekly challenges with items. Random daily challenges and Lucky Spin pick items only. The list and the Minecraft versions each All Advancements board covers are in `scripts/advancements.json`; new ones reach the live site through a migration like `drizzle/0009_advancements.sql` (`src/lib/advancements.ts` checks a run's version against the board).
 - **Run counts and best times** are computed from verified runs, not stored, so they can't drift.
 - **Notifications**: followers get one when a player submits a run; players get one when someone follows them, comments on their run or takes their world record, and when an admin rejects or restores their run. Players also hear when someone answers their challenge, or when someone they recruited submits a first run.
 - **Challenges and recruits** (`src/lib/share-links.ts`, `src/lib/referrals.ts`): a runner can copy a challenge link from their run, and an invite link from `/invite`. Opening either leaves a cookie for 30 days (set in `src/proxy.ts`), so it only works in the browser the link was opened in. Signing up with that cookie makes the new player a recruit of whoever shared the link. A recruit counts toward the sharer's Recruiter badge 3 days after their first run, as long as they have a verified run and aren't banned. The count is worked out when shown, not stored.
@@ -107,20 +108,20 @@ Pages read the session or the URL, so every page renders on request, with its da
 
 ## Public API (for the Minecraft mod)
 
-Read-only JSON, no sign-in, cached for a short time. Items are matched to their in-game id (`minecraft:clay_ball`) through `scripts/catalog.json` (`src/lib/mod-api.ts`).
+Read-only JSON, no sign-in, cached for a short time. Items are matched to their in-game id (`minecraft:clay_ball`) through `scripts/catalog.json` (`src/lib/mod-api.ts`); advancements carry theirs in the database (`minecraft:story/mine_diamond`, `achievement.diamonds` before Minecraft 1.12, or `all:<version>` for an All Advancements board).
 
 | Endpoint | Returns |
 | --- | --- |
-| `GET /api/v1/items` | Every item with its `itemId`, category and world record (time, player, run count) per seed type |
-| `GET /api/v1/leaderboard?item=minecraft:clay_ball&seed=random&limit=50` | One item's ranked board (`worldRecord`, `runs`, `total`; equal times share a `rank`) and its 10 newest runs (`recent`). `?block=<site item id>` works too |
-| `GET /api/v1/recent?limit=20&seed=random` | The newest verified runs across every item |
+| `GET /api/v1/items` | Every item with its `itemId`, category and world record (time, player, run count) per seed type, and the same for every advancement under `advancements`, with its `advancementId` |
+| `GET /api/v1/leaderboard?item=minecraft:clay_ball&seed=random&limit=50` | One item's ranked board (`worldRecord`, `runs`, `total`; equal times share a `rank`) and its 10 newest runs (`recent`). `?advancement=minecraft:story/mine_diamond` and `?block=<site id>` work too |
+| `GET /api/v1/recent?limit=20&seed=random` | The newest verified runs across every item and advancement |
 
 ## Moving data over from Base44
 
 1. In the Base44 dashboard, export each entity: `Category`, `Block`, `User`, `SpeedRun`, `Follow`, `Comment`, `Report`, `Settings`.
 2. Save them as `data/base44/<Entity>.csv` (or `.json`).
 3. Run `npm run import:base44`. Re-running is safe; rows already in the database are skipped. A seeded item with the same name as an imported block (aliases and "Diamond Block"/"Block of Diamond" included) is replaced by the imported one, so nothing is listed twice.
-4. Run `npm run db:categories` to move the imported blocks from the old site's categories onto the 14 current ones (Wood, Stone, Copper, Colored, Natural, Plants, Ores & Minerals, Functional, Redstone, Tools & Utilities, Combat, Food & Drinks, Ingredients, Collectibles). It lists any block the catalog doesn't know, so an admin can place it by hand.
+4. Run `npm run db:categories` to move the imported blocks from the old site's categories onto the current ones (Wood, Stone, Copper, Colored, Natural, Plants, Ores & Minerals, Functional, Redstone, Tools & Utilities, Combat, Food & Drinks, Ingredients, Collectibles). It lists any block the catalog doesn't know, so an admin can place it by hand.
 
 Ids are preserved. Runs are linked to players by the email in `created_by`. Imported players have no password here: they sign in with Google or Discord on the same email and their account is linked automatically. Notifications are not imported. Block images keep pointing at their Base44 URLs until you re-upload them.
 

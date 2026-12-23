@@ -4,7 +4,7 @@ import { displayName } from "@/lib/session";
 import { SHARE_IMAGE_SIZE, shareImage } from "@/lib/share-image";
 import { formatTime } from "@/lib/time";
 
-export const alt = "A Minecraft item speedrun on BlockSpeedRun";
+export const alt = "A Minecraft speedrun on BlockSpeedRun";
 export const size = SHARE_IMAGE_SIZE;
 export const contentType = "image/png";
 export const dynamic = "force-dynamic";

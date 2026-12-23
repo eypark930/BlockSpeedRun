@@ -17,6 +17,8 @@ export const CATEGORIES = [
   "Food & Drinks",
   "Ingredients",
   "Collectibles",
+  "Advancements",
+  "All Advancements",
 ];
 
 /**
