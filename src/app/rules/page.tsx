@@ -182,7 +182,7 @@ export default function RulesPage() {
           <ul>
             <li>Runs go live as soon as they&rsquo;re submitted. The community keeps the boards honest.</li>
             <li>Only your fastest run on each item and seed type is on the leaderboard. When you beat your own time, your slower run becomes obsolete: it stays on your profile, and goes back on the leaderboard if the faster run is rejected.</li>
-            <li>If a run looks like it breaks these rules, open it and use <em>Report this run</em> to tell us why.</li>
+            <li>If a run looks like it breaks these rules, open it and use <em>Report this run</em>. You must describe what the player did, at what time in the video, and why you believe it was cheated.</li>
             <li>A reported run is hidden from the leaderboards until an admin reviews it. Then it is either restored or rejected.</li>
             <li>If your run is rejected, the reason shows on your profile. Fix the problem and submit again, or ask in the Discord if you think it was a mistake.</li>
             <li>Breaking the rules on purpose can get your runs removed and your account banned.</li>

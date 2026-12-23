@@ -224,7 +224,26 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
                 <p className="faint">Reporting hides the run from leaderboards until an admin reviews it. Only report runs that break the rules.</p>
                 <ActionForm action={reportRun} submitLabel="Send report" successMessage="Thanks. An admin will review this run.">
                   <input type="hidden" name="runId" value={run.id} />
-                  <label>What’s wrong with it?<textarea name="reason" rows={3} required minLength={3} maxLength={500} placeholder="For example: the F3 screen is never shown" /></label>
+                  <div id="report-help" className="report-help">
+                    <p>You must describe what happened. Explain:</p>
+                    <ul>
+                      <li><strong>What</strong> the player did</li>
+                      <li><strong>When</strong> they did it (the time in the video)</li>
+                      <li><strong>Why</strong> you believe it was cheated</li>
+                    </ul>
+                  </div>
+                  <label>
+                    Description (required)
+                    <textarea
+                      name="reason"
+                      rows={6}
+                      required
+                      minLength={30}
+                      maxLength={1000}
+                      aria-describedby="report-help"
+                      placeholder="For example: at 1:24 the diamonds appear in their inventory without being mined. The video also skips at that moment, so I think it was edited."
+                    />
+                  </label>
                 </ActionForm>
               </details>
             )

@@ -310,7 +310,11 @@ export async function reviewRun(_: FormState, formData: FormData): Promise<FormS
 
 const reportSchema = z.object({
   runId: z.string().min(1),
-  reason: z.string().trim().min(3, "Tell us what's wrong with this run.").max(500),
+  reason: z
+    .string()
+    .trim()
+    .min(30, "Describe what the player did, at what time in the video, and why you believe it was cheated (at least 30 characters).")
+    .max(1000, "Keep the description under 1,000 characters."),
 });
 
 export async function reportRun(_: FormState, formData: FormData): Promise<FormState> {
