@@ -65,6 +65,7 @@ export default function RulesPage() {
           <h3>Random Seed</h3>
           <ul>
             <li>Leave the seed box empty when you create the world, so the game picks a random seed.</li>
+            <li>You start wherever the game puts you. Choosing your spawn is for Set Seed only.</li>
             <li>Your video must show you creating the world from the <em>Create New World</em> screen.</li>
             <li>You can&rsquo;t know anything about the world beforehand. Seed maps, seed finders and tools that read the world are banned.</li>
             <li>Show the world&rsquo;s seed when the run is done, for example with the <code>/seed</code> command.</li>
@@ -73,6 +74,17 @@ export default function RulesPage() {
           <ul>
             <li>Pick any seed you like and type it in the <em>Seed</em> box when you submit.</li>
             <li>You can study the seed and plan your route before the run.</li>
+            <li>
+              <strong>Choose where you spawn.</strong> We encourage it: starting right where your route begins makes the
+              run about how you play, not the walk there. With <Link className="link" href="/mod">BlockSpeedRun Timer</Link> 1.6.0 or newer, type your X and Z next to the seed on the{" "}
+              <em>Create New World</em> screen, before you enter the world.
+              <ul>
+                <li>You choose X and Z only. The game&rsquo;s own ground decides your height (Y).</li>
+                <li>It&rsquo;s optional. Runs from the seed&rsquo;s normal spawn count too, on the same leaderboard.</li>
+                <li>Show the X and Z you typed in your video, and write them in your notes.</li>
+                <li>This is the only allowed way to change your spawn. Commands, edited worlds and other mods aren&rsquo;t.</li>
+              </ul>
+            </li>
             <li>Each attempt starts from a fresh world made with <em>Create New World</em>. Reusing a world, or using the <em>Re-Create</em> button (1.16 and later), is not allowed.</li>
             <li>No maps or tools showing the world may be open while you play.</li>
           </ul>
@@ -82,7 +94,7 @@ export default function RulesPage() {
           <h2 id="timing-h">3. Timing</h2>
           <ul>
             <li><strong>Start, Random Seed:</strong> when the world loads, meaning the first frame you see the world after the loading screen. Time you spend standing still counts.</li>
-            <li><strong>Start, Set Seed:</strong> your first input or movement in the new world. Input means moving, turning the camera, opening your inventory, switching hotbar slots, sneaking, jumping or clicking the mouse. Time before that doesn&rsquo;t count. Movement you didn&rsquo;t cause starts the clock too, such as falling because you spawned in the air, or being pushed by a mob or water. Typing in chat, F3 and the pause menu don&rsquo;t start it.</li>
+            <li><strong>Start, Set Seed:</strong> your first input or movement in the new world. Input means moving, turning the camera, opening your inventory, switching hotbar slots, sneaking, jumping or clicking the mouse. Time before that doesn&rsquo;t count. Movement you didn&rsquo;t cause starts the clock too, such as falling because you spawned in the air, or being pushed by a mob or water. That includes a spawn you chose yourself, so pick solid ground. Typing in chat, F3 and the pause menu don&rsquo;t start it.</li>
             <li><strong>Set Seed, item before the clock starts:</strong> if you get the item before your first input or movement, your time is 0.001, for both IGT and RTA.</li>
             <li><strong>End:</strong> the first frame the item is in your inventory or hotbar. An item on your cursor doesn&rsquo;t count yet: a crafted item counts once it lands in a slot, not when you take it out of the result slot, and the same goes for items from any container, such as a chest, barrel, furnace or brewing stand.</li>
             <li>
@@ -135,7 +147,8 @@ export default function RulesPage() {
             <li>Resource packs are fine if they don&rsquo;t show anything the default textures don&rsquo;t. No x-ray, see-through blocks or ore highlighting.</li>
             <li>
               Mods: play unmodded, or only with mods that don&rsquo;t change gameplay. Performance mods like Sodium and
-              Lithium, SpeedRunIGT or our own <Link className="link" href="/mod">BlockSpeedRun Timer</Link> for timing,
+              Lithium, SpeedRunIGT or our own <Link className="link" href="/mod">BlockSpeedRun Timer</Link> for timing
+              (and for choosing your spawn on a Set Seed),
               and Atum for resetting are fine. So are SeedQueue, which loads new worlds in the background, and Wall
               resetting, where you watch several worlds load at once and pick one to play, either on SeedQueue&rsquo;s
               Wall screen or with several game windows and a tool like Julti or Jingle. Ask before using anything else,
@@ -148,6 +161,7 @@ export default function RulesPage() {
           <h2 id="banned-h">6. Not allowed</h2>
           <ul>
             <li>Cheats, commands (other than <code>/seed</code> after the run), or <em>Open to LAN</em> to turn cheats on.</li>
+            <li>Choosing or moving your spawn on a Random Seed, or in any way other than the BlockSpeedRun Timer&rsquo;s spawn boxes on a Set Seed.</li>
             <li>Hacked clients or edited game files.</li>
             <li>
               Fabric API in your mods folder. The mods named above don&rsquo;t need it, and neither does
@@ -169,7 +183,7 @@ export default function RulesPage() {
             <li><strong>Pick the item.</strong> Choose <em>Submit run</em> at the top of any page, search for the item you got and select it. You can also submit from the form on the item&rsquo;s own page.</li>
             <li><strong>Enter the time.</strong> Fill in hours, minutes, seconds and milliseconds from your timer.</li>
             <li><strong>Add the details.</strong> Paste the video link and enter your Minecraft version. Choose Random Seed or Set Seed, and type the seed for Set Seed runs.</li>
-            <li><strong>Write notes.</strong> Say whether you used IGT or RTA and list any mods. Add anything a reviewer should know.</li>
+            <li><strong>Write notes.</strong> Say whether you used IGT or RTA and list any mods. If you chose your spawn on a Set Seed, write its X and Z. Add anything a reviewer should know.</li>
             <li><strong>Submit.</strong> Your run goes on the leaderboard straight away. If it&rsquo;s the fastest, you hold the world record. Spotted a mistake? Open the run and choose <em>Edit run</em>.</li>
           </ol>
           <Link className="btn btn-primary" href="/submit" style={{ justifySelf: "start" }}>
