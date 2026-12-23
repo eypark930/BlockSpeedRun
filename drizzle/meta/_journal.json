@@ -57,6 +57,13 @@
       "when": 1797554165780,
       "tag": "0007_obsolete_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798040139615,
+      "tag": "0008_suspicious_blocks",
+      "breakpoints": true
     }
   ]
 }
