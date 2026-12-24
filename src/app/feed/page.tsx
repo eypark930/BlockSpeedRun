@@ -12,7 +12,7 @@ import { formatDate } from "@/lib/time";
 
 export const metadata: Metadata = {
   title: "Feed",
-  description: "The newest Minecraft item speedruns on BlockSpeedRun, with world records marked.",
+  description: "The newest Minecraft speedruns on BlockSpeedRun, with world records marked.",
 };
 
 export default function FeedPage({ searchParams }: PageProps<"/feed">) {
@@ -20,7 +20,7 @@ export default function FeedPage({ searchParams }: PageProps<"/feed">) {
     <div className="stack-lg">
       <section className="page-intro">
         <h1>Feed</h1>
-        <p>The newest runs across every item. World records are marked in gold.</p>
+        <p>The newest runs across every item and advancement. World records are marked in gold.</p>
       </section>
       <Suspense fallback={<p className="muted">Loading runs…</p>}>
         <RunList searchParams={searchParams} />
@@ -50,8 +50,8 @@ async function RunList({ searchParams }: Pick<PageProps<"/feed">, "searchParams"
       <form role="search" className="search" action="/feed">
         <Search aria-hidden size={18} />
         <label className="grow">
-          <span className="sr-only">Search items</span>
-          <input type="search" name="q" defaultValue={q} placeholder="Search items" />
+          <span className="sr-only">Search items and advancements</span>
+          <input type="search" name="q" defaultValue={q} placeholder="Search items and advancements" />
         </label>
         {wrOnly && <input type="hidden" name="show" value="wr" />}
         <button type="submit" className="btn-primary">Search</button>

@@ -50,7 +50,7 @@ async function Invite() {
           When a friend signs up through your link and submits a run, you get a Recruiter badge on your profile. It shows
           how many runners you&rsquo;ve brought. Challenge links from your runs count too.
         </p>
-        <ShareButtons path={invitePath(me.id)} text="Race me to get any Minecraft item on BlockSpeedRun." />
+        <ShareButtons path={invitePath(me.id)} text="Race me to any Minecraft item or advancement on BlockSpeedRun." />
         {counted > 0 && <p className="row wrap">Your badge: <RecruiterBadge count={counted} /></p>}
       </section>
 

@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: PageProps<"/profile/[id]">): 
   const records = profile.worldRecordRunIds.size;
   return {
     title: name,
-    description: `${name}'s Minecraft item speedruns: ${records} world ${records === 1 ? "record" : "records"} from ${profile.runs.length} ${profile.runs.length === 1 ? "run" : "runs"}.`,
+    description: `${name}'s Minecraft speedruns: ${records} world ${records === 1 ? "record" : "records"} from ${profile.runs.length} ${profile.runs.length === 1 ? "run" : "runs"}.`,
   };
 }
 
@@ -154,7 +154,7 @@ async function Profile({ params, searchParams }: PageProps<"/profile/[id]">) {
       <section className="stack" aria-labelledby="bests-heading">
         <h2 id="bests-heading">Personal bests</h2>
         {bests.size === 0 ? (
-          <div className="panel"><p className="muted">{isMe ? (hiddenRuns.length ? "None of your runs are on the leaderboards right now." : "You haven't submitted a run yet. Pick an item and set a time!") : "No runs yet."}</p></div>
+          <div className="panel"><p className="muted">{isMe ? (hiddenRuns.length ? "None of your runs are on the leaderboards right now." : "You haven't submitted a run yet. Pick an item or advancement and set a time!") : "No runs yet."}</p></div>
         ) : (
           <ul className="item-grid">
             {[...bests.values()].map(({ run, block }) => (

@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Manage blocks" };
 
 export default function AdminBlocksPage({ searchParams }: PageProps<"/admin/blocks">) {
   return (
-    <Suspense fallback={<p className="muted">Loading items…</p>}>
+    <Suspense fallback={<p className="muted">Loading items and advancements…</p>}>
       <BlockManager searchParams={searchParams} />
     </Suspense>
   );
@@ -36,12 +36,12 @@ async function BlockManager({ searchParams }: Pick<PageProps<"/admin/blocks">, "
         <ActionForm
           key={editing?.id ?? "new"}
           action={saveBlock}
-          submitLabel={editing ? "Save item" : "Add item"}
+          submitLabel={editing ? "Save" : "Add item"}
           successMessage="Saved."
           resetOnSuccess={!editing}
         >
           {editing && <input type="hidden" name="id" value={editing.id} />}
-          <label>Item name<input name="name" required defaultValue={editing?.name} placeholder="Diamond Block" /><small className="faint">Use the in-game name and its icon is added automatically.</small></label>
+          <label>Name<input name="name" required defaultValue={editing?.name} placeholder="Diamond Block" /><small className="faint">{editing?.advancementId ? `Advancement ${editing.advancementId}. The timer mod finds it by this id, so renaming it is safe.` : "Use the in-game name and its icon is added automatically."}</small></label>
           <label>
             Category
             <select name="category" defaultValue={editing?.category ?? ""}>
@@ -56,9 +56,9 @@ async function BlockManager({ searchParams }: Pick<PageProps<"/admin/blocks">, "
       </section>
 
       <section className="stack" aria-labelledby="block-list-heading">
-        <h2 id="block-list-heading">All items <span className="faint">{blocks.length}</span></h2>
+        <h2 id="block-list-heading">All items and advancements <span className="faint">{blocks.length}</span></h2>
         <form role="search" className="search" action="/admin/blocks">
-          <input type="search" name="q" defaultValue={q} placeholder="Search items" aria-label="Search items" style={{ paddingLeft: "0.75rem" }} />
+          <input type="search" name="q" defaultValue={q} placeholder="Search items and advancements" aria-label="Search items and advancements" style={{ paddingLeft: "0.75rem" }} />
           <button type="submit" className="btn-primary">Search</button>
         </form>
         <div className="table-wrap"><table>

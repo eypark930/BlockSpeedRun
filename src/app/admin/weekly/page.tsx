@@ -69,8 +69,8 @@ async function WeeklyManager({ searchParams }: Pick<PageProps<"/admin/weekly">, 
         <h2 id="plan-heading">{editing ? `Change the week of ${formatDay(formWeek)}` : "Schedule a week"}</h2>
         <p className="faint">
           Weeks run Monday to Monday on UTC. A week has a challenge and a {WEEKLY_BOUNTY} bounty only if you give it an
-          item. The bounty goes to the fastest verified Random Seed run on that item when the week ends, older runs
-          included, as long as the item got at least {runsLabel(minRuns)} that week.
+          item or advancement. The bounty goes to the fastest verified Random Seed run on it when the week ends, older runs
+          included, as long as it got at least {runsLabel(minRuns)} that week.
         </p>
         <ActionForm key={formWeek} action={saveWeeklyChallenge} submitLabel="Save" successMessage="Saved." className="row wrap daily-form">
           <label>
@@ -85,7 +85,7 @@ async function WeeklyManager({ searchParams }: Pick<PageProps<"/admin/weekly">, 
             </select>
           </label>
           <label className="grow">
-            Item
+            Item or advancement
             <input name="item" list="weekly-items" required autoComplete="off" defaultValue={editing?.name ?? ""} />
           </label>
         </ActionForm>
@@ -99,7 +99,7 @@ async function WeeklyManager({ searchParams }: Pick<PageProps<"/admin/weekly">, 
       <section className="stack panel" id="minimum" aria-labelledby="minimum-heading">
         <h2 id="minimum-heading">Runs needed for the bounty</h2>
         <p className="faint">
-          The bounty only pays out if the week&rsquo;s item gets at least this many Random Seed runs submitted during
+          The bounty only pays out if the week&rsquo;s item or advancement gets at least this many Random Seed runs submitted during
           the week. Each player&rsquo;s best run counts once. Players see the number and their progress toward it on
           the home page. A change applies straight away to this week, every later week, and the past winners below.
         </p>
@@ -136,7 +136,7 @@ async function WeeklyManager({ searchParams }: Pick<PageProps<"/admin/weekly">, 
                   <span>{item ? <strong>{item.name}</strong> : <span className="muted">No challenge</span>}</span>
                 </div>
                 {item && <span className="badge badge-grass">Planned</span>}
-                <Link className="btn btn-sm" href={`/admin/weekly?week=${week}#plan`}>{item ? "Change" : "Pick item"}</Link>
+                <Link className="btn btn-sm" href={`/admin/weekly?week=${week}#plan`}>{item ? "Change" : "Pick"}</Link>
                 {item && (
                   <form action={clearWeeklyChallenge.bind(null, week)}>
                     <ConfirmButton label="Remove" confirm={`Remove the challenge and bounty for the week of ${formatDay(week)}?`} />

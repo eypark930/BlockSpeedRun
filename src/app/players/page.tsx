@@ -11,7 +11,7 @@ import { displayName, getCurrentUser } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: "Player Leaderboard",
-  description: "Players ranked by how many Minecraft item speedrun world records they hold, on random and set seeds.",
+  description: "Players ranked by how many Minecraft speedrun world records they hold, on random and set seeds.",
 };
 
 const BOARDS: { value: PlayerBoard; label: string }[] = [

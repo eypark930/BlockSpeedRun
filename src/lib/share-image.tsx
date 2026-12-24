@@ -100,7 +100,7 @@ export async function shareImage({
       >
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 32, color: "#a1a9b7" }}>
           <span style={{ color: "#6abf4b" }}>BlockSpeedRun</span>
-          <span>Minecraft item speedruns</span>
+          <span>Minecraft speedruns</span>
         </div>
 
         <div style={{ display: "flex", alignItems: "center" }}>

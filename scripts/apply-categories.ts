@@ -4,9 +4,9 @@
  * `npm run import:base44`, whose blocks arrive with the old site's categories.
  *   npm run db:categories
  * Safe to re-run, but it resets catalog items an admin moved by hand. Blocks that aren't in the
- * catalog keep their category. Categories outside the list are removed once no block uses them.
+ * catalog, advancements included, keep their category. Categories outside the list are removed once no block uses them.
  */
-import { inArray } from "drizzle-orm";
+import { inArray, isNull } from "drizzle-orm";
 import { db } from "../src/db";
 import { block, category } from "../src/db/schema";
 import { itemNameKeys, normalizeItemName } from "../src/lib/item-name";
@@ -20,7 +20,7 @@ async function main() {
   const categoryOf = new Map(loadCatalog().items.map((item) => [normalizeItemName(item.name), item.category]));
   const moves = new Map<string, string[]>();
   const unmatched: { name: string; category: string }[] = [];
-  for (const b of await db.select({ id: block.id, name: block.name, category: block.category }).from(block)) {
+  for (const b of await db.select({ id: block.id, name: block.name, category: block.category }).from(block).where(isNull(block.advancementId))) {
     const target = itemNameKeys(b.name)
       .map((key) => categoryOf.get(key))
       .find(Boolean);

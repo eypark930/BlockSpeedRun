@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -26,6 +26,7 @@ import {
   type ReviewStatus,
   type SeedType,
 } from "@/db/schema";
+import { goalNoun, goalVersionProblem } from "@/lib/advancements";
 import { auth } from "@/lib/auth";
 import { DATE_PATTERN, utcDate } from "@/lib/daily-challenge";
 import { announceWorldRecord } from "@/lib/discord";
@@ -179,8 +180,10 @@ export async function submitRun(_: FormState, formData: FormData): Promise<FormS
   if ("error" in parsed) return { error: parsed.error };
   const values = parsed.values;
 
-  const [target] = await db.select({ id: block.id }).from(block).where(eq(block.id, blockId)).limit(1);
-  if (!target) return { error: "Pick an item to submit a run for." };
+  const [target] = await db.select({ advancementId: block.advancementId }).from(block).where(eq(block.id, blockId)).limit(1);
+  if (!target) return { error: "Pick an item or advancement to submit a run for." };
+  const wrongVersion = goalVersionProblem(target, values.minecraftVersion);
+  if (wrongVersion) return { error: wrongVersion };
 
   // The same video on the same item is almost always a double submit.
   const [duplicate] = await db
@@ -188,13 +191,13 @@ export async function submitRun(_: FormState, formData: FormData): Promise<FormS
     .from(run)
     .where(and(eq(run.blockId, blockId), eq(run.videoUrl, values.videoUrl), eq(run.userId, me.id)))
     .limit(1);
-  if (duplicate) return { error: "You've already submitted a run with this video for this item." };
+  if (duplicate) return { error: `You've already submitted a run with this video for this ${goalNoun(target)}.` };
 
   // One run per player per board: a faster run replaces the old one on the leaderboard (the old
   // one stays on their profile as obsolete), a slower one isn't kept.
   const [best] = await playerBoardRuns(me.id, blockId, values.seedType).limit(1);
   if (best && values.timeMs >= best.timeMs) {
-    return { error: "You already have a run on this item that's as fast or faster. Only a faster time replaces it." };
+    return { error: `You already have a run on this ${goalNoun(target)} that's as fast or faster. Only a faster time replaces it.` };
   }
 
   const recordBefore = await getWorldRecordHolder(blockId, values.seedType);
@@ -232,6 +235,9 @@ export async function updateRun(_: FormState, formData: FormData): Promise<FormS
   const parsed = parseRunFields(formData);
   if ("error" in parsed) return { error: parsed.error };
   const values = parsed.values;
+  const [goal] = await db.select({ advancementId: block.advancementId }).from(block).where(eq(block.id, target.blockId)).limit(1);
+  const wrongVersion = goal && goalVersionProblem(goal, values.minecraftVersion);
+  if (wrongVersion) return { error: wrongVersion };
 
   const recordBefore = await getWorldRecordHolder(target.blockId, values.seedType);
   await db.update(run).set({ ...values, editedAt: new Date() }).where(eq(run.id, runId));
@@ -644,7 +650,7 @@ export async function deleteCategory(id: string) {
 
 // ---------- Admin: daily and weekly challenges ----------
 
-/** The id of the item with this name, ignoring case. */
+/** The id of the item or advancement with this name, ignoring case. */
 async function blockIdByName(name: string) {
   const [found] = await db
     .select({ id: block.id })
@@ -654,14 +660,14 @@ async function blockIdByName(name: string) {
   return found?.id ?? null;
 }
 
-const noSuchItem = (name: string) => `There's no item called “${name}”. Pick one from the list.`;
+const noSuchItem = (name: string) => `There's no item or advancement called “${name}”. Pick one from the list.`;
 
 /** How far ahead admins can plan the daily challenge. */
 const DAILY_MAX_DAYS_AHEAD = 366;
 
 const dailySchema = z.object({
   date: z.string().regex(DATE_PATTERN, "Pick a date."),
-  // An item name; empty means a random item that day.
+  // An item or advancement name; empty means a random item that day.
   item: z.string().trim().max(200).default(""),
   seedType: z.enum(SEED_TYPES).default("random"),
 });
@@ -724,7 +730,7 @@ const isWeekStart = (value: string) => DATE_PATTERN.test(value) && new Date(`${v
 
 const weeklySchema = z.object({
   week: z.string().refine(isWeekStart, "Pick a week."),
-  item: z.string().trim().min(1, "Pick an item.").max(200),
+  item: z.string().trim().min(1, "Pick an item or advancement.").max(200),
 });
 
 export async function saveWeeklyChallenge(_: FormState, formData: FormData): Promise<FormState> {
@@ -799,11 +805,12 @@ export async function saveSetting(_: FormState, formData: FormData): Promise<For
 
 // ---------- Lucky Spin ----------
 
-/** A handful of random blocks for the Lucky Spin wheel. */
+/** A handful of random blocks for the Lucky Spin wheel. Advancements aren't in it. */
 export async function getSpinBlocks(count = 8) {
   const rows = await db
     .select({ id: block.id, name: block.name, imageUrl: block.imageUrl })
     .from(block)
+    .where(isNull(block.advancementId))
     .orderBy(sql`random()`)
     .limit(Math.min(Math.max(count, 2), 16));
   return rows.map((b) => ({ id: b.id, name: b.name, art: blockArt(b) }));

@@ -12,7 +12,7 @@ import { getCurrentUser } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: "Leaderboards",
-  description: "Every Minecraft block and item with its speedrun world record. Pick one to beat, or take an open record.",
+  description: "Every Minecraft block, item and advancement with its speedrun world record. Pick one to beat, or take an open record.",
 };
 
 /** Items per page: divides evenly into rows of 2, 3, 4, 5 or 6 tiles. */
@@ -23,9 +23,9 @@ export default function LeaderboardsPage({ searchParams }: PageProps<"/leaderboa
     <div className="stack-lg">
       <section className="page-intro">
         <h1>Leaderboards</h1>
-        <p>Every Minecraft block and item with its world record. Pick one to see its leaderboard, or take an open record.</p>
+        <p>Every Minecraft block, item and advancement with its world record. Pick one to see its leaderboard, or take an open record.</p>
       </section>
-      <Suspense fallback={<p className="muted">Loading items…</p>}>
+      <Suspense fallback={<p className="muted">Loading leaderboards…</p>}>
         <ItemBrowser searchParams={searchParams} />
       </Suspense>
     </div>
@@ -70,8 +70,8 @@ async function ItemBrowser({ searchParams }: Pick<PageProps<"/leaderboards">, "s
   const last = first + items.length - 1;
   const summary =
     pages > 1
-      ? `${first.toLocaleString()}–${last.toLocaleString()} of ${total.toLocaleString()} items`
-      : `${total.toLocaleString()} ${total === 1 ? "item" : "items"}`;
+      ? `${first.toLocaleString()}–${last.toLocaleString()} of ${total.toLocaleString()} leaderboards`
+      : `${total.toLocaleString()} ${total === 1 ? "leaderboard" : "leaderboards"}`;
 
   return (
     <div id="items" className="stack-lg">
@@ -80,8 +80,8 @@ async function ItemBrowser({ searchParams }: Pick<PageProps<"/leaderboards">, "s
           <form role="search" className="search grow" action="/leaderboards">
             <Search aria-hidden size={18} />
             <label className="grow">
-              <span className="sr-only">Search items</span>
-              <input type="search" name="q" defaultValue={q} placeholder="Item Search" />
+              <span className="sr-only">Search items and advancements</span>
+              <input type="search" name="q" defaultValue={q} placeholder="Search items and advancements" />
             </label>
             {category && <input type="hidden" name="category" value={category} />}
             {seedType === "set" && <input type="hidden" name="seed" value={seedType} />}
@@ -95,7 +95,7 @@ async function ItemBrowser({ searchParams }: Pick<PageProps<"/leaderboards">, "s
           />
         </div>
         <p className="faint">
-          {stats.blocks.toLocaleString()} items · {stats.runs.toLocaleString()} {stats.runs === 1 ? "submission" : "submissions"}
+          {stats.items.toLocaleString()} items · {stats.advancements.toLocaleString()} advancements · {stats.runs.toLocaleString()} {stats.runs === 1 ? "submission" : "submissions"}
         </p>
         <nav aria-label="Categories" className="tabs">
           {tabs.map((t) => (
@@ -121,7 +121,7 @@ async function ItemBrowser({ searchParams }: Pick<PageProps<"/leaderboards">, "s
 
       {items.length === 0 ? (
         <div className="panel stack-sm">
-          <h2>No items match{q ? ` “${q}”` : ""}</h2>
+          <h2>Nothing matches{q ? ` “${q}”` : ""}</h2>
           <p className="muted">Try a shorter search, or pick another category.</p>
         </div>
       ) : (

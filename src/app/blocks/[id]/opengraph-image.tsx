@@ -3,7 +3,7 @@ import { displayName } from "@/lib/session";
 import { SHARE_IMAGE_SIZE, shareImage } from "@/lib/share-image";
 import { formatTime } from "@/lib/time";
 
-export const alt = "The world record for this item on BlockSpeedRun";
+export const alt = "The world record on this leaderboard on BlockSpeedRun";
 export const size = SHARE_IMAGE_SIZE;
 export const contentType = "image/png";
 export const dynamic = "force-dynamic";

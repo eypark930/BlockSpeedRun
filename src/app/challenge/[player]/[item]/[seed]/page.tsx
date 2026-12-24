@@ -8,6 +8,7 @@ import { ShareButtons } from "@/components/share-buttons";
 import { StandingBadge } from "@/components/standing-badge";
 import { SEED_TYPES, type SeedType } from "@/db/schema";
 import { getBlock, getRunStanding } from "@/lib/queries";
+import { goalEnd, goalPast } from "@/lib/advancements";
 import { getChallenge } from "@/lib/referrals";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { challengePath } from "@/lib/share-links";
@@ -27,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const time = formatTime(challenge.run.timeMs);
   return {
     title: `Can you beat ${time} on ${challenge.block.name}?`,
-    description: `${displayName(challenge.player)} got ${challenge.block.name} in ${time} in Minecraft and is challenging you to do it faster.`,
+    description: `${displayName(challenge.player)} ${goalPast(challenge.block)} ${challenge.block.name} in ${time} in Minecraft and is challenging you to do it faster.`,
     robots,
   };
 }
@@ -66,7 +67,7 @@ async function Challenge({ params }: Props) {
           <p className="muted">
             <Link className="player" href={`/profile/${challenge.player.id}`}>{name}</Link> {own ? "(you) set this challenge" : "challenges you"}
           </p>
-          <h1>Get {block.name} faster than {time}</h1>
+          <h1>{block.advancementId ? "Complete" : "Get"} {block.name} faster than {time}</h1>
           <div className="row wrap">
             {standing && <StandingBadge standing={standing} />}
             <span className="faint">{seed === "random" ? "Random Seed" : "Set Seed"}</span>
@@ -78,7 +79,7 @@ async function Challenge({ params }: Props) {
         <section className="panel stack" aria-labelledby="own-heading">
           <h2 id="own-heading">This is your challenge</h2>
           <p className="muted">Send it to a friend. We&rsquo;ll tell you when they submit a run.</p>
-          <ShareButtons path={challengePath(player, item, seed)} text={`I got ${block.name} in ${time} in Minecraft. Can you beat it?`} />
+          <ShareButtons path={challengePath(player, item, seed)} text={`I ${goalPast(block)} ${block.name} in ${time} in Minecraft. Can you beat it?`} />
         </section>
       ) : beaten ? (
         <section className="panel stack" aria-labelledby="beaten-heading">
@@ -86,7 +87,7 @@ async function Challenge({ params }: Props) {
           <p className="muted">
             Your best is <strong className="time">{formatTime(mine.run.timeMs)}</strong>. Send {name} your own challenge and see if they can take it back.
           </p>
-          <ShareButtons path={challengePath(me!.id, item, seed)} text={`I got ${block.name} in ${formatTime(mine.run.timeMs)} in Minecraft. Can you beat it?`} />
+          <ShareButtons path={challengePath(me!.id, item, seed)} text={`I ${goalPast(block)} ${block.name} in ${formatTime(mine.run.timeMs)} in Minecraft. Can you beat it?`} />
         </section>
       ) : (
         <section className="panel stack" aria-labelledby="how-heading">
@@ -100,7 +101,10 @@ async function Challenge({ params }: Props) {
                 {run.seed ? <> with the seed <strong className="time">{run.seed}</strong></> : " with a seed you choose"}. The clock starts at your first input or movement.
               </li>
             )}
-            <li>Get {block.name} into your inventory as fast as you can. That stops the clock.</li>
+            <li>
+              {block.advancementId ? <>Complete {block.name}</> : <>Get {block.name} into your inventory</>} as fast as you can. The clock
+              stops when {goalEnd(block)}.
+            </li>
             <li>Upload the video and submit your time. It goes on the leaderboard straight away.</li>
           </ol>
           <div className="row wrap">

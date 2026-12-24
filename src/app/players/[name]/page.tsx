@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: PageProps<"/players/[name]">)
   const records = profile.worldRecordRunIds.size;
   return {
     title: profile.name,
-    description: `${profile.name}'s Minecraft item speedruns: ${records} world ${records === 1 ? "record" : "records"} from ${profile.runs.length} ${profile.runs.length === 1 ? "run" : "runs"}.`,
+    description: `${profile.name}'s Minecraft speedruns: ${records} world ${records === 1 ? "record" : "records"} from ${profile.runs.length} ${profile.runs.length === 1 ? "run" : "runs"}.`,
   };
 }
 

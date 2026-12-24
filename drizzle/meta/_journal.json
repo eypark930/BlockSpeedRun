@@ -64,6 +64,13 @@
       "when": 1798040139615,
       "tag": "0008_suspicious_blocks",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798056945508,
+      "tag": "0009_advancements",
+      "breakpoints": true
     }
   ]
 }
