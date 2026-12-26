@@ -3,6 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { admin } from "better-auth/plugins";
+import { adminAc, userAc } from "better-auth/plugins/admin/access";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -140,8 +141,14 @@ export const auth = betterAuth({
   // forge that header through Cloudflare); without it every visitor would share one limit.
   advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] } },
   plugins: [
-    // Roles ("user" / "admin"), bans and user management. `npm run make-admin` grants the first admin.
-    admin({ bannedUserMessage: "This account has been banned. Ask in the Discord if you think this is a mistake." }),
+    // Roles, bans and user management. `npm run make-admin` grants the first admin.
+    admin({
+      // Moderators get no more than a player here, on purpose: these endpoints (/api/auth/admin/*)
+      // return whole accounts, emails included, and would let them ban admins. What moderators can
+      // do goes through banMember and deleteRun in src/app/actions.ts instead.
+      roles: { user: userAc, moderator: userAc, admin: adminAc },
+      bannedUserMessage: "This account has been banned. Ask in the Discord if you think this is a mistake.",
+    }),
     nextCookies(),
   ],
 });

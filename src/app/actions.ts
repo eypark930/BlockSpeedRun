@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -21,6 +21,7 @@ import {
   session,
   setting,
   user,
+  USER_ROLES,
   weeklyChallenge,
   type NotificationType,
   type ReviewStatus,
@@ -32,7 +33,7 @@ import { DATE_PATTERN, utcDate } from "@/lib/daily-challenge";
 import { announceWorldRecord } from "@/lib/discord";
 import { settleObsoleteRuns } from "@/lib/obsolete-runs";
 import { getFollowerIds, getWorldRecordHolder } from "@/lib/queries";
-import { displayName, getCurrentUser, requireAdmin, type CurrentUser } from "@/lib/session";
+import { canDeleteRun, displayName, getCurrentUser, requireAdmin, requireModerator, type CurrentUser } from "@/lib/session";
 import { blockArt } from "@/lib/sprites";
 import { accountLabel, applyTransfer, findAccount } from "@/lib/transfer-runs";
 import { rateLimitError } from "@/lib/rate-limit";
@@ -251,10 +252,16 @@ export async function updateRun(_: FormState, formData: FormData): Promise<FormS
 
 export async function deleteRun(runId: string, returnTo: string | null) {
   const me = await signedInUser();
-  const [target] = await db.select({ userId: run.userId, blockId: run.blockId }).from(run).where(eq(run.id, runId)).limit(1);
+  const [target] = await db
+    .select({ userId: run.userId, blockId: run.blockId, status: run.status })
+    .from(run)
+    .where(eq(run.id, runId))
+    .limit(1);
   if (!target) return;
-  if (target.userId !== me.id && me.role !== "admin") throw new Error("Not allowed.");
-  await db.delete(run).where(eq(run.id, runId));
+  if (!canDeleteRun(me, target)) throw new Error("Not allowed.");
+  // A moderator's right to delete ends if an admin settles the report in the meantime.
+  const onlyIfReported = target.userId !== me.id && me.role !== "admin" ? eq(run.status, "flagged") : undefined;
+  await db.delete(run).where(and(eq(run.id, runId), onlyIfReported));
   // Deleting a player's best puts their next best back on the leaderboard.
   await settleObsoleteRuns(target.blockId);
   refreshSite();
@@ -491,8 +498,9 @@ async function guardSelf(formData: FormData, what: string): Promise<{ userId: st
 export async function setUserRole(_: FormState, formData: FormData): Promise<FormState> {
   const target = await guardSelf(formData, "change the role of");
   if ("error" in target) return target;
-  const role = formData.get("role") === "admin" ? "admin" : "user";
-  return asAdmin((h) => auth.api.setRole({ headers: h, body: { userId: target.userId, role } }));
+  const role = z.enum(USER_ROLES).safeParse(formData.get("role"));
+  if (!role.success) return { error: "Pick a role." };
+  return asAdmin((h) => auth.api.setRole({ headers: h, body: { userId: target.userId, role: role.data } }));
 }
 
 const banSchema = z.object({
@@ -522,6 +530,39 @@ export async function banUser(_: FormState, formData: FormData): Promise<FormSta
       .set({ status: "rejected", reviewNote: reason ?? "Account banned", reviewedBy: admin.id, reviewedAt: new Date() })
       .where(eq(run.userId, target.userId));
   }
+  refreshSite();
+  return { ok: true };
+}
+
+/**
+ * The ban moderators can give. Written straight to the database because Better Auth's ban endpoint
+ * is admin-only (see src/lib/auth.ts). It reaches ordinary members only, never staff, and leaves an
+ * existing ban alone so a moderator can't shorten one an admin gave.
+ */
+export async function banMember(_: FormState, formData: FormData): Promise<FormState> {
+  const me = await requireModerator();
+  const parsed = userTarget.extend(banSchema.omit({ rejectRuns: true }).shape).safeParse(fields(formData));
+  if (!parsed.success) return { error: firstError(parsed.error) };
+  const { userId, reason, days } = parsed.data;
+  const now = new Date();
+  const [banned] = await db
+    .update(user)
+    .set({
+      banned: true,
+      // Admins see this on the account, so they know who to ask about it.
+      banReason: `${reason ?? "No reason given"} (banned by ${displayName(me)})`,
+      banExpires: days ? new Date(now.getTime() + days * 24 * 60 * 60 * 1000) : null,
+    })
+    .where(
+      and(
+        eq(user.id, userId),
+        eq(user.role, "user"),
+        or(isNull(user.banned), eq(user.banned, false), lte(user.banExpires, now)),
+      ),
+    )
+    .returning({ id: user.id });
+  if (!banned) return { error: "You can't ban this account. It's an admin or moderator, or it's already banned." };
+  await db.delete(session).where(eq(session.userId, userId));
   refreshSite();
   return { ok: true };
 }

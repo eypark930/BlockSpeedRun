@@ -57,6 +57,11 @@ export async function UserNav() {
           <Shield aria-hidden size={16} /> Manage
         </Link>
       )}
+      {me.role === "moderator" && (
+        <Link href="/moderation" className="btn btn-ghost">
+          <Shield aria-hidden size={16} /> Moderate
+        </Link>
+      )}
       <NotificationBell items={items} />
       <Link href={`/profile/${me.id}`} className="btn btn-ghost">{displayName(me)}</Link>
       <Link href="/settings" className="btn-ghost icon-btn btn" aria-label="Account settings" title="Account settings">

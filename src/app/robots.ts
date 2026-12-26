@@ -8,7 +8,7 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       // Account and admin pages: nothing there for a search engine. Every item and run links to its
       // own /login?next=… address, so crawlers would otherwise fetch the login page thousands of times.
-      disallow: ["/admin", "/api/", "/login", "/settings", "/profile/edit", "/rules/edit", "/runs/*/edit", "/forgot-password", "/reset-password"],
+      disallow: ["/admin", "/moderation", "/api/", "/login", "/settings", "/profile/edit", "/rules/edit", "/runs/*/edit", "/forgot-password", "/reset-password"],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
   };
