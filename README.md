@@ -58,7 +58,7 @@ npm run make-admin -- you@example.com
 | `/` | `/Home` | Stats, search, category tabs, block grid with world-record times |
 | `/submit` | | Pick an item or advancement, then submit a run (also possible from each item page) |
 | `/blocks/[id]` | `/BlockLeaderboard?id=` | Block leaderboard by seed type (random / set), submit a run |
-| `/runs/[id]` | `/RunDetails?id=` | Video (YouTube, Twitch, Streamable, Bilibili or a video file), run details, rank, comments, report; admins see report reasons and verify, reject (with a reason) or delete |
+| `/runs/[id]` | `/RunDetails?id=` | Video (YouTube, Twitch, Streamable, Bilibili or a video file), run details, rank, comments, report; admins see report reasons and verify, reject (with a reason) or delete; moderators see the reasons on a reported run and can delete it |
 | `/runs/[id]/edit` | | The runner (or an admin) edits a run |
 | `/feed` | `/Feed` | Newest world records across all blocks |
 | `/players` | `/PlayerLeaderboard` | Players ranked by world records held (combined / random / set), player search |
@@ -69,7 +69,8 @@ npm run make-admin -- you@example.com
 | `/forgot-password`, `/reset-password` | | Password reset by email |
 | `/rules`, `/tips` (+ `/edit`) | `/Rules`, `/Tips` | Admin-editable site copy |
 | `/admin` | `/ManageRuns` | Review queue: reported runs with their report reasons, search, bulk verify/reject |
-| `/admin/users` | | Players: search, make or remove admins, ban (optionally hiding their runs), lift bans, restore runs, log out everywhere, delete |
+| `/admin/users` | | Players: search, set roles (player, moderator, admin), ban (optionally hiding their runs), lift bans, restore runs, log out everywhere, delete |
+| `/moderation`, `/moderation/members` | | For moderators: reported runs with their report reasons, to delete; the member list, to ban |
 | `/admin/blocks`, `/admin/categories` | | Manage items, advancements and categories |
 | `/uploads/…` | | Serves uploaded images from R2 (`/media/[id]` serves any kept in the `upload` table) |
 | `/login` | | Log in or sign up |
@@ -87,6 +88,7 @@ The header also has the Discord link (`NEXT_PUBLIC_DISCORD_INVITE_URL`), the BET
 - **Challenges and recruits** (`src/lib/share-links.ts`, `src/lib/referrals.ts`): a runner can copy a challenge link from their run, and an invite link from `/invite`. Opening either leaves a cookie for 30 days (set in `src/proxy.ts`), so it only works in the browser the link was opened in. Signing up with that cookie makes the new player a recruit of whoever shared the link. A recruit counts toward the sharer's Recruiter badge 3 days after their first run, as long as they have a verified run and aren't banned. The count is worked out when shown, not stored.
 - **World records in Discord** (`src/lib/discord.ts`): when a submitted or edited run becomes the world record on its item and seed type, it is posted to the channel `DISCORD_RECORDS_WEBHOOK_URL` belongs to, with the old and new times, the seed type and a link to the run. The new and previous holders are pinged if they linked Discord in their settings (or log in with it) and are in the server. Players who haven't linked are shown by name. Without a webhook the message is printed to the server log. It is sent once after the page, with one retry, so a Discord outage can lose an announcement but never a run. Correcting the time of a run that is already the record, or an admin restoring a run, isn't announced.
 - **Moderation**: a report hides a run until an admin decides. A rejection can carry a reason, which the runner sees on the run and on their profile. Banned players can't log in (Better Auth admin plugin); a ban can also hide all of their runs.
+- **Moderators** can see members (never emails), ban them, and see and delete reported runs, and nothing else. They can't ban admins or other moderators, lift or change a ban, verify or reject runs, or see who sent a report. Only admins give out the role, in Manage → Players. They have no Better Auth admin permissions, because those endpoints return emails: `requireModerator` and `canDeleteRun` (`src/lib/session.ts`) guard what they can do, and their pages read only from the moderator queries in `src/lib/queries.ts`.
 - **Accounts**: email and password (username chosen at sign-up, unique ignoring case), plus Google and Discord when configured. Password reset emails go through Resend when `RESEND_API_KEY` is set and are printed to the server log otherwise.
 - **Rate limits** (`src/lib/rate-limit.ts`): each player can post 5 comments per minute and 60 per hour, and send 10 reports per hour and 30 per day. They are counted from the player's own rows in the database, so they hold across every server instance without a separate store. Admins are not limited, and submitting runs is not limited for anyone. Sign-in, sign-up and password-reset emails are limited per IP by Better Auth (20 sign-ins per 15 minutes, 10 sign-ups and 5 reset emails per hour, set in `src/lib/auth.ts`), stored in the `rate_limit` table for the same reason. Better Auth only applies these in production.
 - **Uploads** (block images, profile pictures, up to 2 MB) go through `src/lib/storage.ts`: to the `UPLOADS` R2 bucket on Cloudflare, served at `/uploads/...` by `src/app/uploads/[...key]/route.ts`, and to `public/uploads` under `npm run dev` / `start`.

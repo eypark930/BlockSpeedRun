@@ -1,6 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import type { RunStatus } from "@/db/schema";
 import { auth } from "./auth";
 
 export type CurrentUser = {
@@ -39,6 +40,22 @@ export async function requireAdmin(): Promise<CurrentUser> {
   const user = await requireUser("/admin");
   if (user.role !== "admin") redirect("/");
   return user;
+}
+
+/**
+ * Moderators see reported runs and members, delete reported runs and ban members: nothing else.
+ * Admins can do all of that too. Only select public columns for anything shown behind this check.
+ */
+export async function requireModerator(): Promise<CurrentUser> {
+  const user = await requireUser("/moderation");
+  if (user.role !== "moderator" && user.role !== "admin") redirect("/");
+  return user;
+}
+
+/** Players delete their own runs, moderators any run that's reported right now, admins every run. */
+export function canDeleteRun(me: CurrentUser | null, run: { userId: string | null; status: RunStatus }) {
+  if (!me) return false;
+  return run.userId === me.id || me.role === "admin" || (me.role === "moderator" && run.status === "flagged");
 }
 
 export const isAdmin = (user: CurrentUser | null) => user?.role === "admin";

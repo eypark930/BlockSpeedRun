@@ -74,6 +74,7 @@ async function Profile({ params, searchParams }: PageProps<"/profile/[id]">) {
           {user.bio && <p className="prose">{user.bio}</p>}
           <div className="row wrap">
             {user.role === "admin" && <span className="badge badge-grass">Admin</span>}
+            {user.role === "moderator" && <span className="badge badge-grass">Moderator</span>}
             {user.banned && <span className="badge badge-danger">Banned</span>}
             <BadgeCounts records={worldRecordRunIds.size} firsts={firstRunIds.size} />
             {recruits > 0 && <RecruiterBadge count={recruits} />}
@@ -83,6 +84,9 @@ async function Profile({ params, searchParams }: PageProps<"/profile/[id]">) {
         {isMe && <Link className="btn" href="/invite">Invite friends</Link>}
         {isMe && <Link className="btn" href="/profile/edit">Edit profile</Link>}
         {isAdminViewer && !isMe && <Link className="btn btn-ghost" href={`/admin/users?q=${encodeURIComponent(user.username ?? user.name)}`}>Manage user</Link>}
+        {me?.role === "moderator" && !isMe && user.role === "user" && !user.banned && (
+          <Link className="btn btn-ghost" href={`/moderation/members?user=${user.id}`}>Ban member</Link>
+        )}
         {me && !isMe && (
           <form action={toggleFollow.bind(null, user.id)}>
             <button className={followingThem ? "" : "btn-primary"}>{followingThem ? "Following" : "Follow"}</button>

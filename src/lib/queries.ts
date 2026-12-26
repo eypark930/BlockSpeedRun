@@ -604,7 +604,7 @@ export function searchRunsForAdmin({ status, q, limit = 100 }: { status?: RunSta
 }
 
 /** Accounts for the admin user list, with run counts; newest first. */
-export function listUsersForAdmin({ q, filter, id, limit = 100 }: { q?: string; filter?: "admins" | "banned"; id?: string; limit?: number }) {
+export function listUsersForAdmin({ q, filter, id, limit = 100 }: { q?: string; filter?: "admins" | "moderators" | "banned"; id?: string; limit?: number }) {
   const runs = db
     .select({ userId: run.userId, n: count().as("n") })
     .from(run)
@@ -616,6 +616,7 @@ export function listUsersForAdmin({ q, filter, id, limit = 100 }: { q?: string; 
     filters.push(sql`(${user.username} like ${pattern} or ${user.name} like ${pattern} or ${user.email} like ${pattern})`);
   }
   if (filter === "admins") filters.push(eq(user.role, "admin"));
+  if (filter === "moderators") filters.push(eq(user.role, "moderator"));
   if (filter === "banned") filters.push(eq(user.banned, true));
   if (id) filters.push(eq(user.id, id));
   return db
@@ -635,6 +636,59 @@ export function listUsersForAdmin({ q, filter, id, limit = 100 }: { q?: string; 
     .from(user)
     .leftJoin(runs, eq(runs.userId, user.id))
     .where(filters.length ? and(...filters) : undefined)
+    .orderBy(desc(user.createdAt))
+    .limit(limit);
+}
+
+// ---------- Moderators ----------
+// Moderators must never see personal information, so these pick their columns one by one: no email,
+// no ban reason (admins' own notes) and not who sent a report.
+
+/** Runs waiting on a report, most reported first, with what each report says. */
+export async function listReportedRuns(limit = 100) {
+  const runs = await db
+    .select({
+      id: run.id,
+      timeMs: run.timeMs,
+      seedType: run.seedType,
+      playerName: run.playerName,
+      reportCount: run.reportCount,
+      createdAt: run.createdAt,
+      block: { id: block.id, name: block.name, imageUrl: block.imageUrl },
+      player: { id: user.id, name: user.name, username: user.username },
+    })
+    .from(run)
+    .innerJoin(block, eq(block.id, run.blockId))
+    .leftJoin(user, eq(user.id, run.userId))
+    .where(eq(run.status, "flagged"))
+    .orderBy(desc(run.reportCount), desc(run.createdAt))
+    .limit(limit);
+  const reports = await getReportsForRuns(runs.map((r) => r.id));
+  return runs.map((r) => ({ ...r, reports: (reports.get(r.id) ?? []).map(({ id, reason }) => ({ id, reason })) }));
+}
+
+/** Members for moderators, newest first. The search covers only the name shown on the site, never the email. */
+export function listMembersForModerators({ q, id, limit = 100 }: { q?: string; id?: string; limit?: number }) {
+  const shownName = sql<string>`coalesce(nullif(${user.username}, ''), ${user.name})`;
+  const runs = db
+    .select({ userId: run.userId, n: count().as("n") })
+    .from(run)
+    .groupBy(run.userId)
+    .as("runs");
+  return db
+    .select({
+      id: user.id,
+      shownName,
+      role: user.role,
+      // A ban that has run out stays on the account until its next login, but no longer counts.
+      banned: sql<number>`coalesce(${user.banned}, 0) and (${user.banExpires} is null or ${user.banExpires} > ${Date.now()})`.mapWith(Boolean),
+      banExpires: user.banExpires,
+      createdAt: user.createdAt,
+      runCount: sql<number>`coalesce(${runs.n}, 0)`,
+    })
+    .from(user)
+    .leftJoin(runs, eq(runs.userId, user.id))
+    .where(and(q ? sql`${shownName} like ${`%${q}%`}` : undefined, id ? eq(user.id, id) : undefined))
     .orderBy(desc(user.createdAt))
     .limit(limit);
 }

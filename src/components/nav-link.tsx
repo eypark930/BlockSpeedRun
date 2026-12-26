@@ -15,7 +15,8 @@ const LINKS = [
 function isActive(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
   if (href === "/leaderboards") return pathname.startsWith("/leaderboards") || pathname.startsWith("/blocks");
-  return pathname.startsWith(href);
+  // Whole segments only: "/moderation" isn't part of "/mod".
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 /** The main header links, with the current page marked. */

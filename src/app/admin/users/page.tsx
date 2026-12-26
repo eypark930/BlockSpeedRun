@@ -6,6 +6,7 @@ import { banUser, deleteUserAccount, restoreUserRuns, revokeUserSessions, setUse
 import { ActionForm } from "@/components/action-form";
 import { listUsersForAdmin } from "@/lib/queries";
 import { displayName, requireAdmin } from "@/lib/session";
+import { USER_ROLES } from "@/db/schema";
 import { formatDate } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Manage players" };
@@ -13,8 +14,11 @@ export const metadata: Metadata = { title: "Manage players" };
 const FILTERS = [
   { value: "", label: "Everyone" },
   { value: "admins", label: "Admins" },
+  { value: "moderators", label: "Moderators" },
   { value: "banned", label: "Banned" },
 ] as const;
+
+const ROLE_LABEL = { user: "Player", moderator: "Moderator", admin: "Admin" };
 
 export default function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {
   return (
@@ -28,7 +32,7 @@ async function UserManager({ searchParams }: Pick<PageProps<"/admin/users">, "se
   const me = await requireAdmin();
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
-  const filter = sp.filter === "admins" || sp.filter === "banned" ? sp.filter : undefined;
+  const filter = sp.filter === "admins" || sp.filter === "moderators" || sp.filter === "banned" ? sp.filter : undefined;
   const selectedId = typeof sp.user === "string" ? sp.user : undefined;
   const [users, [selected]] = await Promise.all([
     listUsersForAdmin({ q: q || undefined, filter }),
@@ -46,7 +50,8 @@ async function UserManager({ searchParams }: Pick<PageProps<"/admin/users">, "se
   return (
     <div className="stack-lg">
       {selected && (
-        <section className="panel stack" aria-labelledby="user-heading">
+        // Keyed so what was picked or typed for one player never carries over to the next.
+        <section key={selected.id} className="panel stack" aria-labelledby="user-heading">
           <div className="row spread wrap">
             <h2 id="user-heading">{displayName(selected)}</h2>
             <Link className="link" href={query({})}>Close</Link>
@@ -76,11 +81,19 @@ async function UserManager({ searchParams }: Pick<PageProps<"/admin/users">, "se
             <p className="faint">This is you. Another admin has to change your role, ban or delete your account.</p>
           ) : (
             <div className="admin-actions">
-              <ActionForm action={setUserRole} submitLabel={selected.role === "admin" ? "Remove admin" : "Make admin"} successMessage="Role updated.">
+              <ActionForm action={setUserRole} submitLabel="Save role" successMessage="Role updated.">
                 <h3>Role</h3>
                 <input type="hidden" name="userId" value={selected.id} />
-                <input type="hidden" name="role" value={selected.role === "admin" ? "user" : "admin"} />
-                <p className="faint">Admins can review runs, ban players and edit items and rules.</p>
+                <label>
+                  Role
+                  <select name="role" defaultValue={selected.role}>
+                    {USER_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                  </select>
+                </label>
+                <p className="faint">
+                  Moderators can only see members (never emails), ban them, and see and delete reported runs. Admins can do everything,
+                  including giving out roles.
+                </p>
               </ActionForm>
 
               {selected.banned ? (
@@ -161,6 +174,7 @@ async function UserManager({ searchParams }: Pick<PageProps<"/admin/users">, "se
                   <td>
                     <span className="row">
                       {u.role === "admin" && <span className="badge badge-grass">Admin</span>}
+                      {u.role === "moderator" && <span className="badge badge-grass">Moderator</span>}
                       {u.banned && <span className="badge badge-danger">Banned</span>}
                     </span>
                   </td>

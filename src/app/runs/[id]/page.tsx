@@ -16,7 +16,7 @@ import { getComments, getFirstRunId, getReplacingRun, getReportsForRuns, getRun,
 import { standingLabel, type Standing } from "@/lib/places";
 import { playerHref } from "@/lib/player-link";
 import { goalNoun, goalPast } from "@/lib/advancements";
-import { displayName, getCurrentUser } from "@/lib/session";
+import { canDeleteRun, displayName, getCurrentUser } from "@/lib/session";
 import { challengePath } from "@/lib/share-links";
 import { formatDate, formatTime } from "@/lib/time";
 import { isHttpUrl, videoEmbed } from "@/lib/video";
@@ -62,11 +62,14 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
   const { run, block, player } = row;
   const isOwner = Boolean(me && run.userId === me.id);
   const isAdmin = me?.role === "admin";
+  // Moderators see the reports on a run that's waiting for a decision, but not who sent them.
+  const seesReports = isAdmin || (me?.role === "moderator" && run.status === "flagged");
+  const canDelete = canDeleteRun(me, run);
   const isObsolete = run.status === "obsolete";
   const [standing, firstRunId, reports, alreadyReported, bests, replacedBy] = await Promise.all([
     getRunStanding(run),
     getFirstRunId(block.id, run.seedType),
-    isAdmin ? getReportsForRuns([run.id]).then((m) => m.get(run.id) ?? []) : [],
+    seesReports ? getReportsForRuns([run.id]).then((m) => m.get(run.id) ?? []) : [],
     me && !isOwner ? hasReported(run.id, me.id) : false,
     // Everyone's best on this item and seed type, for the curve; only verified runs get one.
     run.status === "verified" ? getRunsBetween(block.id, run.seedType, 0, Number.MAX_SAFE_INTEGER) : [],
@@ -193,11 +196,13 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
             <div><dt>Seed type</dt><dd>{seedLabel}</dd></div>
             {run.seed && <div><dt>Seed</dt><dd>{run.seed}</dd></div>}
             {run.notes && <div><dt>Notes</dt><dd className="prose">{run.notes}</dd></div>}
-            {isAdmin && <div><dt>Reports</dt><dd>{run.reportCount}</dd></div>}
+            {seesReports && <div><dt>Reports</dt><dd>{run.reportCount}</dd></div>}
           </dl>
-          {(isAdmin || isOwner) && (
+          {canDelete && (
             <div className="row wrap">
-              <Link className="btn btn-sm" href={`/runs/${run.id}/edit`}><Pencil aria-hidden size={14} /> Edit run</Link>
+              {(isAdmin || isOwner) && (
+                <Link className="btn btn-sm" href={`/runs/${run.id}/edit`}><Pencil aria-hidden size={14} /> Edit run</Link>
+              )}
               {isAdmin && (run.status === "flagged" || run.status === "rejected") && (
                 <form action={setRunStatus.bind(null, run.id, "verified")}><button className="btn-sm">Verify</button></form>
               )}
@@ -258,14 +263,14 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
         </section>
       )}
 
-      {isAdmin && reports.length > 0 && (
+      {seesReports && reports.length > 0 && (
         <section className="stack panel" aria-labelledby="reports-heading">
           <h2 id="reports-heading">Reports <span className="faint">{reports.length}</span></h2>
           <ul className="rows">
             {reports.map((r) => (
               <li key={r.id} className="comment">
                 <span>
-                  <Link className="player" href={`/profile/${r.reporter.id}`}>{displayName(r.reporter)}</Link>{" "}
+                  {isAdmin && <><Link className="player" href={`/profile/${r.reporter.id}`}>{displayName(r.reporter)}</Link>{" "}</>}
                   <span className="faint">{formatDate(r.createdAt)}</span>
                 </span>
                 <p className="prose">{r.reason}</p>
