@@ -5,7 +5,7 @@ import { deleteRun } from "@/app/actions";
 import { ConfirmButton } from "@/components/action-form";
 import { BlockImage } from "@/components/block-image";
 import { listReportedRuns } from "@/lib/queries";
-import { displayName, requireModerator } from "@/lib/session";
+import { canDeleteRun, displayName, requireModerator } from "@/lib/session";
 import { formatDate, formatTime } from "@/lib/time";
 
 export const metadata: Metadata = { title: "Reported runs" };
@@ -19,15 +19,15 @@ export default function ModerationRunsPage() {
 }
 
 async function ReportedRuns() {
-  await requireModerator();
+  const me = await requireModerator();
   const runs = await listReportedRuns();
 
   return (
     <section className="stack" aria-labelledby="runs-heading">
       <h2 id="runs-heading">Reported runs <span className="faint">{runs.length}{runs.length === 100 ? "+" : ""}</span></h2>
       <p className="muted">
-        These runs are hidden from leaderboards. Open a run to watch its video, and delete it if it breaks the rules. If a run looks
-        fine, leave it: an admin puts it back.
+        These runs are hidden from leaderboards. Inspect a run first: watch its video, read its reports and mark it as inspected.
+        Then you can delete it if it breaks the rules. If a run looks fine, leave it: an admin puts it back.
       </p>
       {runs.length === 0 ? (
         <div className="panel"><p className="muted">No reported runs. Nice.</p></div>
@@ -63,9 +63,18 @@ async function ReportedRuns() {
                 </td>
                 <td>{formatDate(r.createdAt)}</td>
                 <td>
-                  <form action={deleteRun.bind(null, r.id, null)}>
-                    <ConfirmButton label="Delete" confirm="Delete this run? This cannot be undone." />
-                  </form>
+                  <div className="row">
+                    {r.inspectedAt ? (
+                      <span className="badge badge-grass">Inspected</span>
+                    ) : (
+                      <Link className="btn btn-sm" href={`/runs/${r.id}`}>Inspect</Link>
+                    )}
+                    {canDeleteRun(me, r) && (
+                      <form action={deleteRun.bind(null, r.id, null)}>
+                        <ConfirmButton label="Delete" confirm="Delete this run? This cannot be undone." />
+                      </form>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}

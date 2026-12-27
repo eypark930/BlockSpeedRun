@@ -1,0 +1,1 @@
+ALTER TABLE `run` ADD `inspected_at` integer;

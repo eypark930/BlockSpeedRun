@@ -79,6 +79,9 @@ export const run = sqliteTable(
     reviewNote: text("review_note"),
     reviewedBy: text("reviewed_by").references(() => user.id, { onDelete: "set null" }),
     reviewedAt: integer("reviewed_at", { mode: "timestamp_ms" }),
+    // Set when a moderator has checked a reported run, which lets moderators delete it. Cleared by an
+    // edit or an admin's decision, so it only ever covers the run and the reports as they are now.
+    inspectedAt: integer("inspected_at", { mode: "timestamp_ms" }),
     // Set when the runner (or an admin) edits the run after submitting it.
     editedAt: integer("edited_at", { mode: "timestamp_ms" }),
     createdAt: createdAt(),

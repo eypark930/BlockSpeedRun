@@ -71,6 +71,13 @@
       "when": 1798056945508,
       "tag": "0009_advancements",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798393889673,
+      "tag": "0010_inspected_runs",
+      "breakpoints": true
     }
   ]
 }
