@@ -71,7 +71,7 @@ export default function RulesPage() {
             <li>You start wherever the game puts you. Choosing your spawn is for Set Seed only.</li>
             <li>Your video must show you creating the world from the <em>Create New World</em> screen.</li>
             <li>You can&rsquo;t know anything about the world beforehand. Seed maps, seed finders and tools that read the world are banned.</li>
-            <li>Show the world&rsquo;s seed when the run is done, for example with the <code>/seed</code> command.</li>
+            <li>Show the world&rsquo;s seed when the run is done, for example with the <code>/seed</code> command. The <Link className="link" href="/mod">timer mod</Link> shows it for you (version 1.9.0 or newer).</li>
           </ul>
           <h3>Set Seed</h3>
           <ul>

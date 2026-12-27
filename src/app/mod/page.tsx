@@ -36,6 +36,7 @@ export default function ModPage() {
             <li>The timer shows both <strong>IGT</strong> and <strong>RTA</strong>. IGT stops while the game is paused. See the <Link className="link" href="/rules#timing">timing rules</Link> for which one to submit.</li>
             <li>The timer stops the moment the item is in your inventory, and chat shows your times with a link to submit the run here.</li>
             <li>With an advancement, the timer stops the moment you complete it. Pick <strong>All Advancements</strong>, the first one in the list, to race for every advancement in the game: the timer runs until the last one in that world is done, and shows how many you have so far. You can leave the world and come back to carry on.</li>
+            <li>When you finish, the <strong>F3 screen</strong> opens by itself and chat shows the <strong>world&rsquo;s seed</strong> (version 1.9.0 or newer), so your video ends with both. To copy the seed, open chat and click it. On a server, only the F3 screen opens.</li>
             <li>Chat then gives you a <strong>recap</strong> of the other items you picked up: any you got faster than the world record, any nobody has a run for yet, and any with a time in the top 5 or 10. The mod never mentions them during the run, and you can turn the records and top times off in the picker.</li>
             <li>Giving up on a run? Type <code>/endcurrentrun</code> in chat to end it and still get the recap.</li>
             <li>
