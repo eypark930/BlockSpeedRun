@@ -341,8 +341,6 @@ export async function reportRun(_: FormState, formData: FormData): Promise<FormS
   if (!target) return { error: "That run no longer exists." };
   if (target.userId === me.id) return { error: "You can't report your own run. Edit or delete it instead." };
   if (target.status === "rejected") return { error: "An admin has already rejected this run." };
-  const limited = await rateLimitError("report", me);
-  if (limited) return { error: limited };
 
   const inserted = await db
     .insert(report)
