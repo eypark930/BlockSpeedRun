@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -241,7 +241,8 @@ export async function updateRun(_: FormState, formData: FormData): Promise<FormS
   if (wrongVersion) return { error: wrongVersion };
 
   const recordBefore = await getWorldRecordHolder(target.blockId, values.seedType);
-  await db.update(run).set({ ...values, editedAt: new Date() }).where(eq(run.id, runId));
+  // An inspection covered the run as it was before the edit, so moderators have to look again.
+  await db.update(run).set({ ...values, editedAt: new Date(), inspectedAt: null }).where(eq(run.id, runId));
   // A new time can change which of the player's runs is their best, and so which are obsolete.
   await settleObsoleteRuns(target.blockId);
   if (target.status === "verified" || target.status === "obsolete") await reportNewRecord(recordBefore, runId, target.userId ?? me.id);
@@ -253,19 +254,30 @@ export async function updateRun(_: FormState, formData: FormData): Promise<FormS
 export async function deleteRun(runId: string, returnTo: string | null) {
   const me = await signedInUser();
   const [target] = await db
-    .select({ userId: run.userId, blockId: run.blockId, status: run.status })
+    .select({ userId: run.userId, blockId: run.blockId, status: run.status, inspectedAt: run.inspectedAt })
     .from(run)
     .where(eq(run.id, runId))
     .limit(1);
   if (!target) return;
   if (!canDeleteRun(me, target)) throw new Error("Not allowed.");
-  // A moderator's right to delete ends if an admin settles the report in the meantime.
-  const onlyIfReported = target.userId !== me.id && me.role !== "admin" ? eq(run.status, "flagged") : undefined;
-  await db.delete(run).where(and(eq(run.id, runId), onlyIfReported));
+  // A moderator's right to delete ends if an admin settles the report or the runner edits the run in the meantime.
+  const onlyIfInspected =
+    target.userId !== me.id && me.role !== "admin" ? and(eq(run.status, "flagged"), isNotNull(run.inspectedAt)) : undefined;
+  await db.delete(run).where(and(eq(run.id, runId), onlyIfInspected));
   // Deleting a player's best puts their next best back on the leaderboard.
   await settleObsoleteRuns(target.blockId);
   refreshSite();
   if (returnTo) redirect(safePath(returnTo, `/blocks/${target.blockId}`));
+}
+
+/** Records that a moderator has checked a reported run, so moderators can delete it (see canDeleteRun). */
+export async function markRunInspected(runId: string) {
+  await requireModerator();
+  await db
+    .update(run)
+    .set({ inspectedAt: new Date() })
+    .where(and(eq(run.id, runId), eq(run.status, "flagged"), isNull(run.inspectedAt)));
+  refreshSite();
 }
 
 /** Records an admin decision on a run and tells the runner when it affects them. */
@@ -279,6 +291,8 @@ async function applyReview(admin: CurrentUser, runId: string, status: ReviewStat
       reviewNote: status === "rejected" ? note : null,
       reviewedBy: admin.id,
       reviewedAt: new Date(),
+      // If the run is reported again later, moderators inspect it again.
+      inspectedAt: null,
       // Clearing a flag also clears its report count, so the run starts fresh.
       ...(status === "verified" ? { reportCount: 0 } : {}),
     })
@@ -525,7 +539,7 @@ export async function banUser(_: FormState, formData: FormData): Promise<FormSta
     const admin = await requireAdmin();
     await db
       .update(run)
-      .set({ status: "rejected", reviewNote: reason ?? "Account banned", reviewedBy: admin.id, reviewedAt: new Date() })
+      .set({ status: "rejected", reviewNote: reason ?? "Account banned", reviewedBy: admin.id, reviewedAt: new Date(), inspectedAt: null })
       .where(eq(run.userId, target.userId));
   }
   refreshSite();

@@ -91,7 +91,7 @@ async function UserManager({ searchParams }: Pick<PageProps<"/admin/users">, "se
                   </select>
                 </label>
                 <p className="faint">
-                  Moderators can only see members (never emails), ban them, and see and delete reported runs. Admins can do everything,
+                  Moderators can only see members (never emails), ban them, and see reported runs and delete them once inspected. Admins can do everything,
                   including giving out roles.
                 </p>
               </ActionForm>

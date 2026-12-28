@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { addComment, deleteComment, deleteRun, reportRun, reviewRun, setRunStatus } from "@/app/actions";
+import { addComment, deleteComment, deleteRun, markRunInspected, reportRun, reviewRun, setRunStatus } from "@/app/actions";
 import { ActionForm, ConfirmButton } from "@/components/action-form";
 import { BlockImage } from "@/components/block-image";
 import { CompareCurve, type CurveRunner } from "@/components/compare-curve";
@@ -65,6 +65,8 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
   // Moderators see the reports on a run that's waiting for a decision, but not who sent them.
   const seesReports = isAdmin || (me?.role === "moderator" && run.status === "flagged");
   const canDelete = canDeleteRun(me, run);
+  // Moderators have to check a reported run before they can delete it.
+  const needsInspection = me?.role === "moderator" && !isOwner && run.status === "flagged" && !run.inspectedAt;
   const isObsolete = run.status === "obsolete";
   const [standing, firstRunId, reports, alreadyReported, bests, replacedBy] = await Promise.all([
     getRunStanding(run),
@@ -197,7 +199,16 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
             {run.seed && <div><dt>Seed</dt><dd>{run.seed}</dd></div>}
             {run.notes && <div><dt>Notes</dt><dd className="prose">{run.notes}</dd></div>}
             {seesReports && <div><dt>Reports</dt><dd>{run.reportCount}</dd></div>}
+            {seesReports && run.inspectedAt && <div><dt>Inspected</dt><dd>{formatDate(run.inspectedAt)}</dd></div>}
           </dl>
+          {needsInspection && (
+            <div className="stack-sm">
+              <p className="muted">
+                Watch the video and read the reports below before you decide. Once the run is marked as inspected, you can delete it.
+              </p>
+              <form action={markRunInspected.bind(null, run.id)}><button className="btn-sm">Mark as inspected</button></form>
+            </div>
+          )}
           {canDelete && (
             <div className="row wrap">
               {(isAdmin || isOwner) && (
