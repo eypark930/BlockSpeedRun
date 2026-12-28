@@ -43,13 +43,19 @@ export async function requireAdmin(): Promise<CurrentUser> {
 }
 
 /**
- * Moderators see reported runs and members, inspect and delete reported runs and ban members: nothing else.
+ * Moderators see reported runs and members, inspect, edit and delete reported runs and ban members: nothing else.
  * Admins can do all of that too. Only select public columns for anything shown behind this check.
  */
 export async function requireModerator(): Promise<CurrentUser> {
   const user = await requireUser("/moderation");
   if (user.role !== "moderator" && user.role !== "admin") redirect("/");
   return user;
+}
+
+/** Players edit their own runs, moderators any run that's reported right now (to correct a time, say), admins every run. */
+export function canEditRun(me: CurrentUser | null, run: { userId: string | null; status: RunStatus }) {
+  if (!me) return false;
+  return run.userId === me.id || me.role === "admin" || (me.role === "moderator" && run.status === "flagged");
 }
 
 type DeletableRun = { userId: string | null; status: RunStatus; inspectedAt: Date | null };

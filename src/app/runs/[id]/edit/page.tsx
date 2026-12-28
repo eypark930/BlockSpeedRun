@@ -7,7 +7,7 @@ import { updateRun } from "@/app/actions";
 import { BlockImage } from "@/components/block-image";
 import { RunForm } from "@/components/run-form";
 import { getRun } from "@/lib/queries";
-import { requireUser } from "@/lib/session";
+import { canEditRun, requireUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Edit run" };
 
@@ -25,8 +25,9 @@ async function EditRun({ params }: PageProps<"/runs/[id]/edit">) {
   const { id } = await params;
   const me = await requireUser(`/runs/${id}/edit`);
   const row = await getRun(id);
-  if (!row || (row.run.userId !== me.id && me.role !== "admin")) notFound();
+  if (!row || !canEditRun(me, row.run)) notFound();
   const { run, block } = row;
+  const isOwner = run.userId === me.id;
 
   return (
     <>
@@ -34,9 +35,13 @@ async function EditRun({ params }: PageProps<"/runs/[id]/edit">) {
         <Link className="breadcrumb" href={`/runs/${run.id}`}><ChevronLeft aria-hidden size={14} /> Back to run</Link>
         <div className="row">
           <BlockImage src={block.imageUrl} name={block.name} size="md" />
-          <h1>Edit your {block.name} run</h1>
+          <h1>Edit {isOwner ? "your" : "this"} {block.name} run</h1>
         </div>
-        {run.userId !== me.id && <p className="notice">You&rsquo;re editing another player&rsquo;s run as an admin.</p>}
+        {!isOwner && (
+          <p className="notice">
+            You&rsquo;re editing another player&rsquo;s run as {me.role === "admin" ? "an admin" : "a moderator. It stays hidden until an admin puts it back"}.
+          </p>
+        )}
       </div>
       <div className="panel">
         <RunForm action={updateRun} run={run} goal={block} submitLabel="Save changes" />

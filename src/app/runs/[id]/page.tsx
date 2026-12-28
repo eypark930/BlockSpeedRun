@@ -16,7 +16,7 @@ import { getComments, getFirstRunId, getReplacingRun, getReportsForRuns, getRun,
 import { standingLabel, type Standing } from "@/lib/places";
 import { playerHref } from "@/lib/player-link";
 import { goalNoun, goalPast } from "@/lib/advancements";
-import { canDeleteRun, displayName, getCurrentUser } from "@/lib/session";
+import { canDeleteRun, canEditRun, displayName, getCurrentUser } from "@/lib/session";
 import { challengePath } from "@/lib/share-links";
 import { formatDate, formatTime } from "@/lib/time";
 import { isHttpUrl, videoEmbed } from "@/lib/video";
@@ -64,6 +64,7 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
   const isAdmin = me?.role === "admin";
   // Moderators see the reports on a run that's waiting for a decision, but not who sent them.
   const seesReports = isAdmin || (me?.role === "moderator" && run.status === "flagged");
+  const canEdit = canEditRun(me, run);
   const canDelete = canDeleteRun(me, run);
   // Moderators have to check a reported run before they can delete it.
   const needsInspection = me?.role === "moderator" && !isOwner && run.status === "flagged" && !run.inspectedAt;
@@ -108,7 +109,7 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
           Run submitted! It&rsquo;s live on the {block.name} leaderboard{submittedAs(standing)}.
         </p>
       )}
-      {sp.edited && (isOwner || isAdmin) && <p role="status" className="notice notice-success">Run updated.</p>}
+      {sp.edited && canEdit && <p role="status" className="notice notice-success">Run updated.</p>}
 
       <header className="item-hero">
         <BlockImage src={block.imageUrl} name={block.name} size="lg" />
@@ -204,22 +205,22 @@ async function RunDetails({ params, searchParams }: PageProps<"/runs/[id]">) {
           {needsInspection && (
             <div className="stack-sm">
               <p className="muted">
-                Watch the video and read the reports below before you decide. Once the run is marked as inspected, you can delete it.
+                Watch the video and read the reports below before you decide. If only a detail such as the time is wrong, edit the run. Once it&rsquo;s marked as inspected, you can delete it.
               </p>
               <form action={markRunInspected.bind(null, run.id)}><button className="btn-sm">Mark as inspected</button></form>
             </div>
           )}
-          {canDelete && (
+          {canEdit && (
             <div className="row wrap">
-              {(isAdmin || isOwner) && (
-                <Link className="btn btn-sm" href={`/runs/${run.id}/edit`}><Pencil aria-hidden size={14} /> Edit run</Link>
-              )}
+              <Link className="btn btn-sm" href={`/runs/${run.id}/edit`}><Pencil aria-hidden size={14} /> Edit run</Link>
               {isAdmin && (run.status === "flagged" || run.status === "rejected") && (
                 <form action={setRunStatus.bind(null, run.id, "verified")}><button className="btn-sm">Verify</button></form>
               )}
-              <form action={deleteRun.bind(null, run.id, boardHref)}>
-                <ConfirmButton label="Delete run" confirm="Delete this run? This cannot be undone." />
-              </form>
+              {canDelete && (
+                <form action={deleteRun.bind(null, run.id, boardHref)}>
+                  <ConfirmButton label="Delete run" confirm="Delete this run? This cannot be undone." />
+                </form>
+              )}
             </div>
           )}
           {isAdmin && run.status !== "rejected" && (
