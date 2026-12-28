@@ -33,7 +33,7 @@ import { DATE_PATTERN, utcDate } from "@/lib/daily-challenge";
 import { announceWorldRecord } from "@/lib/discord";
 import { settleObsoleteRuns } from "@/lib/obsolete-runs";
 import { getFollowerIds, getWorldRecordHolder } from "@/lib/queries";
-import { canDeleteRun, displayName, getCurrentUser, requireAdmin, requireModerator, type CurrentUser } from "@/lib/session";
+import { canDeleteRun, canEditRun, displayName, getCurrentUser, requireAdmin, requireModerator, type CurrentUser } from "@/lib/session";
 import { blockArt } from "@/lib/sprites";
 import { accountLabel, applyTransfer, findAccount } from "@/lib/transfer-runs";
 import { rateLimitError } from "@/lib/rate-limit";
@@ -222,9 +222,7 @@ export async function submitRun(_: FormState, formData: FormData): Promise<FormS
 
 async function runForEditing(me: CurrentUser, runId: string) {
   const [target] = await db.select().from(run).where(eq(run.id, runId)).limit(1);
-  if (!target) return null;
-  if (target.userId !== me.id && me.role !== "admin") return null;
-  return target;
+  return target && canEditRun(me, target) ? target : null;
 }
 
 export async function updateRun(_: FormState, formData: FormData): Promise<FormState> {
@@ -232,7 +230,7 @@ export async function updateRun(_: FormState, formData: FormData): Promise<FormS
   if (!me) return { error: "You must be logged in." };
   const runId = String(formData.get("runId") ?? "");
   const target = await runForEditing(me, runId);
-  if (!target) return { error: "You can only edit your own runs." };
+  if (!target) return { error: me.role === "moderator" ? "You can only edit your own runs and reported runs." : "You can only edit your own runs." };
   const parsed = parseRunFields(formData);
   if ("error" in parsed) return { error: parsed.error };
   const values = parsed.values;
@@ -242,7 +240,14 @@ export async function updateRun(_: FormState, formData: FormData): Promise<FormS
 
   const recordBefore = await getWorldRecordHolder(target.blockId, values.seedType);
   // An inspection covered the run as it was before the edit, so moderators have to look again.
-  await db.update(run).set({ ...values, editedAt: new Date(), inspectedAt: null }).where(eq(run.id, runId));
+  // A moderator's right to edit ends if an admin settles the report in the meantime.
+  const onlyIfReported = target.userId !== me.id && me.role !== "admin" ? eq(run.status, "flagged") : undefined;
+  const updated = await db
+    .update(run)
+    .set({ ...values, editedAt: new Date(), inspectedAt: null })
+    .where(and(eq(run.id, runId), onlyIfReported))
+    .returning({ id: run.id });
+  if (!updated.length) return { error: "This run is no longer waiting for review, so it wasn't changed." };
   // A new time can change which of the player's runs is their best, and so which are obsolete.
   await settleObsoleteRuns(target.blockId);
   if (target.status === "verified" || target.status === "obsolete") await reportNewRecord(recordBefore, runId, target.userId ?? me.id);
