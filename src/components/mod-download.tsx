@@ -22,8 +22,8 @@ const BUILDS: { minecraft: string; mod: string; legacyFabric?: boolean }[] = [
   // Fabric itself starts at 1.14; Legacy Fabric covers these.
   { minecraft: "1.12.2", mod: "1.10.0+1.12.2", legacyFabric: true },
   { minecraft: "1.8.9", mod: "1.10.0+1.8.9", legacyFabric: true },
-  { minecraft: "1.7.10", mod: "1.10.0+1.7.10", legacyFabric: true },
-  { minecraft: "1.6.4", mod: "1.10.0+1.6.4", legacyFabric: true },
+  { minecraft: "1.7.10", mod: "1.10.1+1.7.10", legacyFabric: true },
+  { minecraft: "1.6.4", mod: "1.10.1+1.6.4", legacyFabric: true },
 ];
 
 const jarName = (mod: string) => `blockspeedrun-timer-${mod}.jar`;
