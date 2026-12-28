@@ -7,6 +7,7 @@ import { BlockImage } from "@/components/block-image";
 import { RunForm } from "@/components/run-form";
 import { parseSeedType } from "@/components/seed-tabs";
 import { goalNoun } from "@/lib/advancements";
+import { runFromLink, submitPath } from "@/lib/mod-run";
 import { getBlock, getBlockWorldRecords, listBlocksPage } from "@/lib/queries";
 import { requireUser } from "@/lib/session";
 import { formatTime } from "@/lib/time";
@@ -34,12 +35,12 @@ async function SubmitFlow({ searchParams }: Pick<PageProps<"/submit">, "searchPa
   const sp = await searchParams;
   const itemId = typeof sp.item === "string" ? sp.item : "";
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
-  const self = `/submit${itemId ? `?item=${encodeURIComponent(itemId)}` : q ? `?q=${encodeURIComponent(q)}` : ""}`;
-  await requireUser(self);
+  await requireUser(itemId ? submitPath(sp) : `/submit${q ? `?q=${encodeURIComponent(q)}` : ""}`);
 
   const item = itemId ? await getBlock(itemId) : null;
   if (item) {
     const seedType = parseSeedType(sp.seed);
+    const run = runFromLink(sp, seedType);
     const records = await getBlockWorldRecords(item.id);
     return (
       <div className="stack">
@@ -58,7 +59,10 @@ async function SubmitFlow({ searchParams }: Pick<PageProps<"/submit">, "searchPa
           <p className="muted">
             Not sure about something? Read the <Link className="link" href="/rules">rules</Link>.
           </p>
-          <RunForm action={submitRun} blockId={item.id} goal={item} seedType={seedType} submitLabel="Submit run" />
+          {run.timeMs !== undefined && (
+            <p role="status" className="notice notice-success">Your run from the mod is filled in. Check it, then add your video.</p>
+          )}
+          <RunForm action={submitRun} blockId={item.id} goal={item} run={run} seedType={seedType} submitLabel="Submit run" />
         </div>
       </div>
     );

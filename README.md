@@ -118,6 +118,8 @@ Read-only JSON, no sign-in, cached for a short time. Items are matched to their 
 | `GET /api/v1/leaderboard?item=minecraft:clay_ball&seed=random&limit=50` | One item's ranked board (`worldRecord`, `runs`, `total`; equal times share a `rank`) and its 10 newest runs (`recent`). `?advancement=minecraft:story/mine_diamond` and `?block=<site id>` work too |
 | `GET /api/v1/recent?limit=20&seed=random` | The newest verified runs across every item and advancement |
 
+The mod's submit links fill in the form on `/submit` (`src/lib/mod-run.ts`): `/submit?item=<site id>&seed=random&igt=83450&rta=84020&version=1.21.11&world=-123456789`. `igt` and `rta` are in milliseconds, and the site picks the one the rules ask for. `world` is the world's seed. Everything after `item` is optional.
+
 ## Moving data over from Base44
 
 1. In the Base44 dashboard, export each entity: `Category`, `Block`, `User`, `SpeedRun`, `Follow`, `Comment`, `Report`, `Settings`.
