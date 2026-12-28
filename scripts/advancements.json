@@ -1,5 +1,6 @@
 {
   "boards": [
+    {"id": "all:1.6", "name": "All Achievements (1.1–1.6)", "from": "1.1", "to": "1.6.4", "count": 27},
     {"id": "all:1.7", "name": "All Achievements (1.7)", "from": "1.7.2", "to": "1.7.10", "count": 33},
     {"id": "all:1.8", "name": "All Achievements (1.8–1.11)", "from": "1.8", "to": "1.11.2", "count": 34},
     {"id": "all:1.12", "name": "All Advancements (1.12)", "from": "1.12", "to": "1.12.2", "count": 55},
