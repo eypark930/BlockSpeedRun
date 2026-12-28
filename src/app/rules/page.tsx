@@ -135,6 +135,7 @@ export default function RulesPage() {
             <li>Complete every advancement in the game in one world. The clock stops when you complete the last one.</li>
             <li>Every advancement on the advancements screen counts, hidden ones included. Recipe unlocks don&rsquo;t.</li>
             <li>Newer versions of Minecraft have more advancements, so each group of versions with the same list has its own leaderboard. Submit your run to the one your version is in.</li>
+            <li>Minecraft 1.1 to 1.6 keeps one list of achievements for all your worlds. Before a run there, move the <code>stats</code> folder out of your game folder, so you start with none, and show the empty achievements screen at the start of your video. 1.0 has no leaderboard, because its <em>Sniper Duel</em> achievement can&rsquo;t be completed.</li>
             <li>You can leave the world and come back to it. RTA keeps running while you&rsquo;re away, and IGT doesn&rsquo;t.</li>
             <li>Show the advancements screen, with every tab finished, at the end of your video.</li>
           </ul>
