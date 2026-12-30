@@ -98,10 +98,11 @@ function blockListQuery(seedType?: SeedType) {
     .$dynamic();
 }
 
-export async function getBlock(id: string) {
+// Wrapped in React's cache, like the other reads a page and its metadata share, so one request reads them once.
+export const getBlock = cache(async (id: string) => {
   const [row] = await db.select().from(block).where(eq(block.id, id)).limit(1);
   return row ?? null;
-}
+});
 
 /** Every block and item for the Lucky Spin wheel. Advancements aren't in it. */
 export const listSpinItems = cached("spin-items", () =>
@@ -147,7 +148,7 @@ export function getBlockLeaderboard(blockId: string, seedType: SeedType) {
     .orderBy(asc(run.timeMs), asc(run.createdAt), asc(run.id));
 }
 
-export async function getRun(id: string) {
+export const getRun = cache(async (id: string) => {
   const [row] = await db
     .select({ run, block, player: publicUser })
     .from(run)
@@ -156,7 +157,7 @@ export async function getRun(id: string) {
     .where(eq(run.id, id))
     .limit(1);
   return row ?? null;
-}
+});
 
 /**
  * The run that replaced an obsolete one: the same player's live run on the same item and seed
@@ -179,14 +180,14 @@ export async function getReplacingRun(r: { blockId: string; seedType: SeedType; 
  * Where a verified run stands on its board; null for any other run. Equal times share a place, but
  * the world record itself stays with whoever set it first.
  */
-export async function getRunStanding(r: {
+export const getRunStanding = cache(async (r: {
   id: string;
   blockId: string;
   seedType: SeedType;
   timeMs: number;
   createdAt: Date;
   status: RunStatus;
-}): Promise<Standing | null> {
+}): Promise<Standing | null> => {
   if (r.status !== "verified") return null;
   const submittedEarlier = sql`(${run.createdAt}, ${run.id}) < (${r.createdAt.getTime()}, ${r.id})`;
   const [row] = await db
@@ -204,7 +205,7 @@ export async function getRunStanding(r: {
       ),
     );
   return { place: row.faster + 1, tiedRecord: row.faster === 0 && row.tiedEarlier > 0 };
-}
+});
 
 export function getComments(runId: string) {
   return db
@@ -325,7 +326,7 @@ export function getFeed(filter: { q?: string; wrOnly: boolean }) {
 }
 
 /** World record per seed type for a single block. */
-export async function getBlockWorldRecords(blockId: string) {
+export const getBlockWorldRecords = cache(async (blockId: string) => {
   const rows = await db.all<WorldRecordRow>(sql`
     ${worldRecordsCte}
     select ranked.id as run_id, ranked.block_id, '' as block_name, '' as block_category,
@@ -338,7 +339,7 @@ export async function getBlockWorldRecords(blockId: string) {
     random: rows.find((r) => r.seed_type === "random") ?? null,
     set: rows.find((r) => r.seed_type === "set") ?? null,
   };
-}
+});
 
 export type PlayerBoard = "combined" | SeedType;
 
@@ -388,7 +389,6 @@ function splitFirstPlaces(rows: FirstPlaceRow[]) {
   };
 }
 
-/** Read once per request: the page and its metadata both need it. */
 export const getUserProfile = cache(async (id: string) => {
   const [u] = await db
     .select({ ...publicUser, bio: user.bio, role: user.role, banned: user.banned, createdAt: user.createdAt })
@@ -397,14 +397,8 @@ export const getUserProfile = cache(async (id: string) => {
     .limit(1);
   if (!u) return null;
 
-  const [runs, obsoleteRuns, [followers], [following], firsts] = await Promise.all([
-    db
-      .select({ run, block: { id: block.id, name: block.name, category: block.category, imageUrl: block.imageUrl } })
-      .from(run)
-      .innerJoin(block, eq(block.id, run.blockId))
-      .where(and(eq(run.userId, id), eq(run.status, "verified")))
-      .orderBy(desc(run.createdAt)),
-    listObsoleteRuns(eq(run.userId, id)),
+  const [{ runs, obsoleteRuns }, [followers], [following], firsts] = await Promise.all([
+    listPlayerRuns(eq(run.userId, id)),
     db.select({ n: count() }).from(follow).where(eq(follow.followingId, id)),
     db.select({ n: count() }).from(follow).where(eq(follow.followerId, id)),
     getAllFirsts(),
@@ -423,21 +417,11 @@ export const getUserProfile = cache(async (id: string) => {
 
 /**
  * A player without an account, known only by the name on their runs (most imported runs).
- * Matches the Players leaderboard, which groups these runs by name ignoring case. Read once per
- * request, like getUserProfile.
+ * Matches the Players leaderboard, which groups these runs by name ignoring case.
  */
 export const getNamedPlayerProfile = cache(async (name: string) => {
   const samePlayer = and(sql`${run.userId} is null`, sql`lower(${run.playerName}) = ${name.toLowerCase()}`);
-  const [runs, obsoleteRuns, firsts] = await Promise.all([
-    db
-      .select({ run, block: { id: block.id, name: block.name, category: block.category, imageUrl: block.imageUrl } })
-      .from(run)
-      .innerJoin(block, eq(block.id, run.blockId))
-      .where(and(samePlayer, eq(run.status, "verified")))
-      .orderBy(desc(run.createdAt)),
-    listObsoleteRuns(samePlayer),
-    getAllFirsts(),
-  ]);
+  const [{ runs, obsoleteRuns }, firsts] = await Promise.all([listPlayerRuns(samePlayer), getAllFirsts()]);
   if (runs.length === 0) return null;
   const theirs = (r: { user_id: string | null; player_name: string }) =>
     r.user_id === null && r.player_name.toLowerCase() === name.toLowerCase();
@@ -450,14 +434,18 @@ export const getNamedPlayerProfile = cache(async (name: string) => {
   };
 });
 
-/** A player's obsolete runs: ones they have since beaten on the same item and seed type. Newest first. */
-function listObsoleteRuns(samePlayer: ReturnType<typeof and>) {
-  return db
-    .select({ run, block: { id: block.id, name: block.name, imageUrl: block.imageUrl } })
+/** A player's verified runs, and their obsolete ones: those they have since beaten on the same item and seed type. Newest first. */
+async function listPlayerRuns(samePlayer: ReturnType<typeof and>) {
+  const rows = await db
+    .select({ run, block: { id: block.id, name: block.name, category: block.category, imageUrl: block.imageUrl } })
     .from(run)
     .innerJoin(block, eq(block.id, run.blockId))
-    .where(and(samePlayer, eq(run.status, "obsolete")))
+    .where(and(samePlayer, inArray(run.status, ["verified", "obsolete"])))
     .orderBy(desc(run.createdAt));
+  return {
+    runs: rows.filter((r) => r.run.status === "verified"),
+    obsoleteRuns: rows.filter((r) => r.run.status === "obsolete"),
+  };
 }
 
 export async function isFollowing(followerId: string, followingId: string) {

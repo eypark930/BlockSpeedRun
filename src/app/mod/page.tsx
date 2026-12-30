@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { ModDownload } from "@/components/mod-download";
 
 export const metadata: Metadata = {

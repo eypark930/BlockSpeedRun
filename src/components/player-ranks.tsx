@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- avatars come from uploads and social providers */
 import { Trophy } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/link";
 import type { getPlayerLeaderboard } from "@/lib/queries";
 import { playerHref } from "@/lib/player-link";
 import { displayName } from "@/lib/session";

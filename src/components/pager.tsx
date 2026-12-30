@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/link";
 
 /** The page numbers to show: the first, the last, and the current one with its neighbours. */
 function pageList(page: number, pages: number): (number | "gap")[] {

@@ -24,7 +24,7 @@ const MAX_AGE_MS = 60 * 60 * 1000;
 const VERSION_KEY = "data_version";
 
 /** What survives being saved as JSON. Not Date: it would come back as a string. */
-type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+type Json = string | number | boolean | null | Json[] | { [key: string]: Json | undefined };
 
 /** The bucket and request context on Cloudflare. Undefined under `next dev` and in scripts, where nothing is cached. */
 function worker() {

@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- avatars come from uploads and social providers */
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { toggleFollow } from "@/app/actions";

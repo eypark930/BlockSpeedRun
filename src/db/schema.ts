@@ -90,6 +90,8 @@ export const run = sqliteTable(
     index("run_block_idx").on(t.blockId, t.status, t.seedType, t.timeMs),
     index("run_user_idx").on(t.userId, t.createdAt),
     index("run_created_idx").on(t.createdAt),
+    // Players without an account, who are looked up by their run name ignoring case.
+    index("run_named_player_idx").on(sql`lower(${t.playerName})`, t.createdAt),
   ],
 );
 

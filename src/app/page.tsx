@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronRight, CircleCheck, Coins, Search, Trophy, Users } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Suspense } from "react";
 import { BiomePanorama } from "@/components/biome-panorama";
 import { BlockImage } from "@/components/block-image";

@@ -234,7 +234,7 @@ export async function getLeaderboardForMod(
 }
 
 /** The newest verified runs across every item and advancement. */
-export async function getRecentRunsForMod(origin: string, limit: number, seedType?: SeedType) {
+export const getRecentRunsForMod = cached("mod-recent", async (origin: string, limit: number, seedType?: SeedType) => {
   const rows = await db
     .select({ ...runFields, blockId: block.id, blockName: block.name, advancementId: block.advancementId })
     .from(run)
@@ -247,7 +247,7 @@ export async function getRecentRunsForMod(origin: string, limit: number, seedTyp
     ...toApiRun(origin, r),
     item: { id: r.blockId, name: r.blockName, ...gameIds({ name: r.blockName, advancementId: r.advancementId }) },
   }));
-}
+});
 
 // ---------- Request helpers ----------
 
