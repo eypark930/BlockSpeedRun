@@ -32,7 +32,8 @@ import { auth } from "@/lib/auth";
 import { DATE_PATTERN, utcDate } from "@/lib/daily-challenge";
 import { announceWorldRecord } from "@/lib/discord";
 import { settleObsoleteRuns } from "@/lib/obsolete-runs";
-import { getFollowerIds, getWorldRecordHolder } from "@/lib/queries";
+import { getFollowerIds, getWorldRecordHolder, listSpinItems } from "@/lib/queries";
+import { clearQueryCache } from "@/lib/query-cache";
 import { canDeleteRun, canEditRun, displayName, getCurrentUser, requireAdmin, requireModerator, type CurrentUser } from "@/lib/session";
 import { blockArt } from "@/lib/sprites";
 import { accountLabel, applyTransfer, findAccount } from "@/lib/transfer-runs";
@@ -49,8 +50,18 @@ import { MAX_WEEKLY_MIN_RUNS, WEEKLY_MIN_RUNS_KEY, weekStart } from "@/lib/weekl
 
 export type FormState = { error?: string; ok?: boolean } | undefined;
 
-/** Everything on the site is rendered per request, so a mutation refreshes all routes. */
-const refreshSite = () => revalidatePath("/", "layout");
+/**
+ * Everything on the site is rendered per request, so a mutation refreshes all routes. On its own
+ * this is only for changes no cached query reads: comments, follows, notifications, sessions and
+ * inspections. Anything else goes through refreshSite.
+ */
+const refreshPages = () => revalidatePath("/", "layout");
+
+/** Also clears the cached leaderboards and lists, so the change shows straight away. */
+async function refreshSite() {
+  await clearQueryCache();
+  refreshPages();
+}
 
 const firstError = (e: z.ZodError) => e.issues[0]?.message ?? "Invalid input.";
 const fields = (fd: FormData) => Object.fromEntries(fd.entries());
@@ -216,7 +227,7 @@ export async function submitRun(_: FormState, formData: FormData): Promise<FormS
   const followerIds = (await getFollowerIds(me.id)).filter((id) => !told.includes(id));
   await notify(followerIds.map((userId) => ({ userId, type: "new_run" as const, actorId: me.id, runId: created.id })));
 
-  refreshSite();
+  await refreshSite();
   redirect(`/runs/${created.id}?submitted=1`);
 }
 
@@ -252,7 +263,7 @@ export async function updateRun(_: FormState, formData: FormData): Promise<FormS
   await settleObsoleteRuns(target.blockId);
   if (target.status === "verified" || target.status === "obsolete") await reportNewRecord(recordBefore, runId, target.userId ?? me.id);
 
-  refreshSite();
+  await refreshSite();
   redirect(`/runs/${runId}?edited=1`);
 }
 
@@ -271,7 +282,7 @@ export async function deleteRun(runId: string, returnTo: string | null) {
   await db.delete(run).where(and(eq(run.id, runId), onlyIfInspected));
   // Deleting a player's best puts their next best back on the leaderboard.
   await settleObsoleteRuns(target.blockId);
-  refreshSite();
+  await refreshSite();
   if (returnTo) redirect(safePath(returnTo, `/blocks/${target.blockId}`));
 }
 
@@ -282,7 +293,7 @@ export async function markRunInspected(runId: string) {
     .update(run)
     .set({ inspectedAt: new Date() })
     .where(and(eq(run.id, runId), eq(run.status, "flagged"), isNull(run.inspectedAt)));
-  refreshSite();
+  refreshPages();
 }
 
 /** Records an admin decision on a run and tells the runner when it affects them. */
@@ -321,7 +332,7 @@ export async function setRunStatus(runId: string, status: ReviewStatus) {
   const admin = await requireAdmin();
   z.enum(REVIEW_STATUSES).parse(status);
   await applyReview(admin, runId, status, null);
-  refreshSite();
+  await refreshSite();
 }
 
 const reviewSchema = z.object({
@@ -336,7 +347,7 @@ export async function reviewRun(_: FormState, formData: FormData): Promise<FormS
   const parsed = reviewSchema.safeParse(fields(formData));
   if (!parsed.success) return { error: firstError(parsed.error) };
   await applyReview(admin, parsed.data.runId, parsed.data.status, parsed.data.note ?? null);
-  refreshSite();
+  await refreshSite();
   return { ok: true };
 }
 
@@ -374,7 +385,7 @@ export async function reportRun(_: FormState, formData: FormData): Promise<FormS
     .where(eq(run.id, runId));
   // While a player's best is under review, their next best stands in for it on the leaderboard.
   await settleObsoleteRuns(target.blockId);
-  refreshSite();
+  await refreshSite();
   return { ok: true };
 }
 
@@ -398,7 +409,7 @@ export async function addComment(_: FormState, formData: FormData): Promise<Form
   if (target.userId && target.userId !== me.id) {
     await notify([{ userId: target.userId, type: "new_comment", actorId: me.id, runId: parsed.data.runId }]);
   }
-  refreshSite();
+  refreshPages();
   return { ok: true };
 }
 
@@ -408,7 +419,7 @@ export async function deleteComment(commentId: string) {
   if (!target) return;
   if (target.userId !== me.id && me.role !== "admin") throw new Error("Not allowed.");
   await db.delete(comment).where(eq(comment.id, commentId));
-  refreshSite();
+  refreshPages();
 }
 
 // ---------- Social ----------
@@ -424,19 +435,19 @@ export async function toggleFollow(targetId: string) {
     await db.insert(follow).values({ followerId: me.id, followingId: targetId }).onConflictDoNothing();
     await notify([{ userId: targetId, type: "new_follower", actorId: me.id }]);
   }
-  refreshSite();
+  refreshPages();
 }
 
 export async function markNotificationsRead() {
   const me = await signedInUser();
   await db.update(notification).set({ read: true }).where(eq(notification.userId, me.id));
-  refreshSite();
+  refreshPages();
 }
 
 export async function clearNotifications() {
   const me = await signedInUser();
   await db.delete(notification).where(eq(notification.userId, me.id));
-  refreshSite();
+  refreshPages();
 }
 
 const profileSchema = z.object({
@@ -484,7 +495,7 @@ export async function updateProfile(_: FormState, formData: FormData): Promise<F
     .update(run)
     .set({ playerName: username || name })
     .where(eq(run.userId, me.id));
-  refreshSite();
+  await refreshSite();
   return { ok: true };
 }
 
@@ -498,7 +509,7 @@ async function asAdmin(task: (h: Headers) => Promise<unknown>): Promise<FormStat
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Something went wrong." };
   }
-  refreshSite();
+  await refreshSite();
   return { ok: true };
 }
 
@@ -547,7 +558,7 @@ export async function banUser(_: FormState, formData: FormData): Promise<FormSta
       .set({ status: "rejected", reviewNote: reason ?? "Account banned", reviewedBy: admin.id, reviewedAt: new Date(), inspectedAt: null })
       .where(eq(run.userId, target.userId));
   }
-  refreshSite();
+  await refreshSite();
   return { ok: true };
 }
 
@@ -580,7 +591,7 @@ export async function banMember(_: FormState, formData: FormData): Promise<FormS
     .returning({ id: user.id });
   if (!banned) return { error: "You can't ban this account. It's an admin or moderator, or it's already banned." };
   await db.delete(session).where(eq(session.userId, userId));
-  refreshSite();
+  await refreshSite();
   return { ok: true };
 }
 
@@ -596,7 +607,7 @@ export async function restoreUserRuns(userId: string) {
     .set({ status: "verified", reviewNote: null, reportCount: 0, reviewedBy: admin.id, reviewedAt: new Date() })
     .where(and(eq(run.userId, userId), eq(run.status, "rejected")));
   await settleObsoleteRuns();
-  refreshSite();
+  await refreshSite();
 }
 
 export async function deleteUserAccount(_: FormState, formData: FormData): Promise<FormState> {
@@ -611,7 +622,7 @@ export async function deleteUserAccount(_: FormState, formData: FormData): Promi
   if (runIds.length) await db.delete(run).where(inArray(run.id, runIds));
   // Runs it kept now go by their run name, so they may share a board with other runs under it.
   else await settleObsoleteRuns();
-  refreshSite();
+  await refreshSite();
   redirect("/admin/users");
 }
 
@@ -619,7 +630,7 @@ export async function deleteUserAccount(_: FormState, formData: FormData): Promi
 export async function revokeUserSessions(userId: string) {
   await requireAdmin();
   await db.delete(session).where(eq(session.userId, userId));
-  refreshSite();
+  refreshPages();
 }
 
 /** Admins reject many runs at once from the review queue. */
@@ -631,7 +642,7 @@ export async function bulkReview(_: FormState, formData: FormData): Promise<Form
   if (!status.success) return { error: "Pick what to do with the selected runs." };
   const existing = await db.select({ id: run.id }).from(run).where(inArray(run.id, ids));
   for (const { id } of existing) await applyReview(admin, id, status.data, null);
-  refreshSite();
+  await refreshSite();
   return { ok: true };
 }
 
@@ -662,14 +673,14 @@ export async function saveBlock(_: FormState, formData: FormData): Promise<FormS
 
   if (id) await db.update(block).set(values).where(eq(block.id, id));
   else await db.insert(block).values(values);
-  refreshSite();
+  await refreshSite();
   return { ok: true };
 }
 
 export async function deleteBlock(id: string) {
   await requireAdmin();
   await db.delete(block).where(eq(block.id, id));
-  refreshSite();
+  await refreshSite();
 }
 
 const categorySchema = z.object({
@@ -696,14 +707,14 @@ export async function saveCategory(_: FormState, formData: FormData): Promise<Fo
   } catch {
     return { error: "A category with that name already exists." };
   }
-  refreshSite();
+  await refreshSite();
   return { ok: true };
 }
 
 export async function deleteCategory(id: string) {
   await requireAdmin();
   await db.delete(category).where(eq(category.id, id));
-  refreshSite();
+  await refreshSite();
 }
 
 // ---------- Admin: daily and weekly challenges ----------
@@ -751,7 +762,7 @@ export async function saveDailyChallenge(_: FormState, formData: FormData): Prom
       target: dailyChallenge.date,
       set: { blockId, seedType, updatedBy: me.id, updatedAt: new Date() },
     });
-  refreshSite();
+  await refreshSite();
   return { ok: true };
 }
 
@@ -760,7 +771,7 @@ export async function clearDailyChallenge(date: string) {
   await requireAdmin();
   if (!DATE_PATTERN.test(date)) return;
   await db.delete(dailyChallenge).where(eq(dailyChallenge.date, date));
-  refreshSite();
+  await refreshSite();
 }
 
 // ---------- Admin: transfer old runs to an account ----------
@@ -776,7 +787,7 @@ export async function transferRuns(playerName: string, accountId: string) {
   const found = await findAccount(accountId);
   if ("error" in found) return;
   const moved = await applyTransfer(name, found.account);
-  refreshSite();
+  await refreshSite();
   redirect(`/admin/transfer?moved=${moved}&to=${encodeURIComponent(accountLabel(found.account))}`);
 }
 
@@ -807,7 +818,7 @@ export async function saveWeeklyChallenge(_: FormState, formData: FormData): Pro
     .insert(weeklyChallenge)
     .values({ week, blockId, updatedBy: me.id })
     .onConflictDoUpdate({ target: weeklyChallenge.week, set: { blockId, updatedBy: me.id, updatedAt: new Date() } });
-  refreshSite();
+  await refreshSite();
   return { ok: true };
 }
 
@@ -816,7 +827,7 @@ export async function clearWeeklyChallenge(week: string) {
   await requireAdmin();
   if (!isWeekStart(week) || week < weekStart()) return;
   await db.delete(weeklyChallenge).where(eq(weeklyChallenge.week, week));
-  refreshSite();
+  await refreshSite();
 }
 
 const weeklyMinRunsSchema = z.object({
@@ -837,7 +848,7 @@ export async function saveWeeklyMinRuns(_: FormState, formData: FormData): Promi
     .insert(setting)
     .values({ key: WEEKLY_MIN_RUNS_KEY, value })
     .onConflictDoUpdate({ target: setting.key, set: { value, updatedAt: new Date() } });
-  refreshSite();
+  await refreshSite();
   return { ok: true };
 }
 
@@ -857,7 +868,7 @@ export async function saveSetting(_: FormState, formData: FormData): Promise<For
     .insert(setting)
     .values({ key, value })
     .onConflictDoUpdate({ target: setting.key, set: { value, updatedAt: new Date() } });
-  refreshSite();
+  await refreshSite();
   redirect(`/${key}`);
 }
 
@@ -865,11 +876,10 @@ export async function saveSetting(_: FormState, formData: FormData): Promise<For
 
 /** A handful of random blocks for the Lucky Spin wheel. Advancements aren't in it. */
 export async function getSpinBlocks(count = 8) {
-  const rows = await db
-    .select({ id: block.id, name: block.name, imageUrl: block.imageUrl })
-    .from(block)
-    .where(isNull(block.advancementId))
-    .orderBy(sql`random()`)
-    .limit(Math.min(Math.max(count, 2), 16));
-  return rows.map((b) => ({ id: b.id, name: b.name, art: blockArt(b) }));
+  const items = [...(await listSpinItems())];
+  const picked = [];
+  for (let left = Math.min(Math.max(count, 2), 16, items.length); left > 0; left--) {
+    picked.push(...items.splice(Math.floor(Math.random() * items.length), 1));
+  }
+  return picked.map((b) => ({ id: b.id, name: b.name, art: blockArt(b) }));
 }

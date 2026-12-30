@@ -25,7 +25,7 @@
 			"bucket_name": "blockspeedrun-uploads"
 		},
 		{
-			// Next.js page cache (https://opennext.js.org/cloudflare/caching).
+			// Next.js page cache (https://opennext.js.org/cloudflare/caching) and query results (src/lib/query-cache.ts).
 			"binding": "NEXT_INC_CACHE_R2_BUCKET",
 			"bucket_name": "blockspeedrun-opennext-cache"
 		}

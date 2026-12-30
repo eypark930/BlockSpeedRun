@@ -8,6 +8,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { sendEmail } from "./email";
+import { clearQueryCache } from "./query-cache";
 import { recordReferral } from "./referrals";
 import { REFERRER_COOKIE } from "./share-links";
 import { usernameError } from "./username";
@@ -123,7 +124,10 @@ export const auth = betterAuth({
           const username = (data as { username?: unknown }).username;
           if (username !== undefined) await checkUsername(username, ctx?.context.session?.user.id);
         },
+        // Leaderboards show players' names.
+        after: clearQueryCache,
       },
+      delete: { after: clearQueryCache },
     },
   },
   // Kept in the database (rate_limit table) so the limits hold across every Cloudflare instance;

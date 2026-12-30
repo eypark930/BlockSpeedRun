@@ -12,16 +12,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const { blocks, runs, userIds, playerNames } = await getSitemapData();
 
   // A block's page changed when its newest run arrived.
-  const newestRun = new Map<string, Date>();
+  const newestRun = new Map<string, number>();
   for (const r of runs) {
     const cur = newestRun.get(r.blockId);
-    if (!cur || r.createdAt > cur) newestRun.set(r.blockId, r.createdAt);
+    if (!cur || r.createdAtMs > cur) newestRun.set(r.blockId, r.createdAtMs);
   }
 
+  const date = (ms: number | undefined) => (ms === undefined ? undefined : new Date(ms));
   return [
     ...PAGES.map((path) => ({ url: `${SITE_URL}${path}` })),
-    ...blocks.map((b) => ({ url: `${SITE_URL}/blocks/${b.id}`, lastModified: newestRun.get(b.id) })),
-    ...runs.map((r) => ({ url: `${SITE_URL}/runs/${r.id}`, lastModified: r.createdAt })),
+    ...blocks.map((b) => ({ url: `${SITE_URL}/blocks/${b.id}`, lastModified: date(newestRun.get(b.id)) })),
+    ...runs.map((r) => ({ url: `${SITE_URL}/runs/${r.id}`, lastModified: date(r.createdAtMs) })),
     ...userIds.map((id) => ({ url: `${SITE_URL}${playerHref(id, "")}` })),
     ...playerNames.map((name) => ({ url: `${SITE_URL}${playerHref(null, name)}` })),
   ];

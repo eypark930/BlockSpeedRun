@@ -15,7 +15,7 @@ import { formatDay, getDailyChallenge, getDayRuns, getTopThree, type DailyItem, 
 import { playerHref } from "@/lib/player-link";
 import { sharedPlaces } from "@/lib/places";
 import { goalNoun, goalVerb } from "@/lib/advancements";
-import { getBlockWorldRecords, getFirstRunId, getPlayerLeaderboard, getPlayerStandings, getPopularRecords, getSiteStats, listBlocksPage } from "@/lib/queries";
+import { getBlockWorldRecords, getFirstRunId, getPlayerLeaderboard, getPlayerStandings, getPopularBlocks, getPopularRecords, getSiteStats } from "@/lib/queries";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { formatTime } from "@/lib/time";
 import {
@@ -85,12 +85,12 @@ async function Popular({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   // Old links to the full list (?tab=all, ?category=…) are redirected in next.config.ts.
   const seedType = parseSeedType(sp.seed);
   const seedLabel = seedType === "random" ? "Random Seed" : "Set Seed";
-  const [stats, result] = await Promise.all([
+  const [stats, popular] = await Promise.all([
     getSiteStats(),
-    listBlocksPage({ seedType, page: 1, pageSize: TOP_COUNT }),
+    getPopularBlocks(seedType, TOP_COUNT),
   ]);
   // Popular lists only items someone has actually run.
-  const blocks = result.items.filter((b) => b.runCount > 0);
+  const blocks = popular.filter((b) => b.runCount > 0);
   const grid = blocks.slice(PODIUM_SIZE);
   const blockHref = (id: string) => `/blocks/${id}${seedType === "set" ? "?seed=set" : ""}`;
   const browseHref = seedType === "set" ? "/leaderboards?seed=set" : "/leaderboards";
@@ -146,7 +146,7 @@ async function Popular({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   );
 }
 
-type Items = Awaited<ReturnType<typeof listBlocksPage>>["items"];
+type Items = Awaited<ReturnType<typeof getPopularBlocks>>;
 
 async function Podium({ items, seedType, blockHref }: { items: Items; seedType: SeedType; blockHref: (id: string) => string }) {
   const records = await getPopularRecords(items.map((item) => item.id), seedType);

@@ -6,7 +6,7 @@ import { BlockImage } from "@/components/block-image";
 import { FeedCurve } from "@/components/feed-curve";
 import { RunTime } from "@/components/run-time";
 import { playerHref } from "@/lib/player-link";
-import { getRecentRuns, getRunStandings } from "@/lib/queries";
+import { getFeed } from "@/lib/queries";
 import { displayName, getCurrentUser } from "@/lib/session";
 import { formatDate } from "@/lib/time";
 
@@ -41,9 +41,7 @@ async function RunList({ searchParams }: Pick<PageProps<"/feed">, "searchParams"
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const wrOnly = sp.show === "wr";
-  const [runs, me] = await Promise.all([getRecentRuns({ q: q || undefined, wrOnly }), getCurrentUser()]);
-  // The World records tab has no curve: every run there beats everyone.
-  const standings = wrOnly ? [] : await getRunStandings(runs.map((r) => r.run_id));
+  const [{ runs, standings }, me] = await Promise.all([getFeed({ q: q || undefined, wrOnly }), getCurrentUser()]);
 
   return (
     <div className="stack">
