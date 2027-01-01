@@ -1,5 +1,5 @@
 import { Pencil } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { saveSetting } from "@/app/actions";
 import { getSetting } from "@/lib/queries";
 import { getCurrentUser, requireAdmin } from "@/lib/session";

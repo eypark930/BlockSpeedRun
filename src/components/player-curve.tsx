@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { BellCurve, type CurveScale } from "@/components/compare-curve";
 import type { PlayerStanding } from "@/lib/queries";
 

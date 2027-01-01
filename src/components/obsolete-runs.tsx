@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { BlockImage } from "@/components/block-image";
 import { RunTime } from "@/components/run-time";
 import type { RunStatus, SeedType } from "@/db/schema";

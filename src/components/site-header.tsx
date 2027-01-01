@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element -- pixel-art logo icon */
-import Link from "next/link";
+import Link from "@/components/link";
 import { Suspense } from "react";
 import { LuckySpin } from "./lucky-spin";
 import { ActiveNavLinks, NavLinks } from "./nav-link";

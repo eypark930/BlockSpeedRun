@@ -2,6 +2,7 @@ import "server-only";
 import { asc, count, eq, gte, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { block, dailyChallenge, run, user, type SeedType } from "@/db/schema";
+import { cached } from "@/lib/query-cache";
 
 /*
  * The home page's daily challenge. Days run on UTC so everyone sees the same item.
@@ -47,7 +48,7 @@ export const itemColumns = { id: block.id, name: block.name, imageUrl: block.ima
  * The item a random day gets. Stays the same unless items are added or removed. Never an
  * advancement: those are challenges only when an admin picks one.
  */
-export async function randomItemFor(date: string): Promise<DailyItem | null> {
+export const randomItemFor = cached("random-item", async (date: string): Promise<DailyItem | null> => {
   const [{ n }] = await db.select({ n: count() }).from(block).where(isNull(block.advancementId));
   if (n === 0) return null;
   const [item] = await db
@@ -58,7 +59,7 @@ export async function randomItemFor(date: string): Promise<DailyItem | null> {
     .limit(1)
     .offset(hash(`daily:${date}`) % n);
   return item ?? null;
-}
+});
 
 /**
  * Planned days from `from` on, with their item (null when the day is set to random).

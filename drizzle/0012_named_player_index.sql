@@ -1,0 +1,1 @@
+CREATE INDEX `run_named_player_idx` ON `run` (lower("player_name"),`created_at`);

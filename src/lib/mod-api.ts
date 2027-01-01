@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { block, run, user, type SeedType } from "@/db/schema";
 import { itemNameKeys, normalizeItemName } from "@/lib/item-name";
 import { sharedPlaces } from "@/lib/places";
+import { cached } from "@/lib/query-cache";
 import { formatTime } from "@/lib/time";
 import catalog from "../../scripts/catalog.json";
 
@@ -28,11 +29,26 @@ export function itemIdFor(name: string): string | null {
   return null;
 }
 
+/** Every site item the catalog knows, by its Minecraft item id. If two share an id, the older one has it. */
+const getBlocksByItemId = cached("blocks-by-item-id", async () => {
+  const blocks = await db
+    .select({ id: block.id, name: block.name, category: block.category, advancementId: block.advancementId })
+    .from(block)
+    .where(isNull(block.advancementId))
+    .orderBy(asc(block.createdAt));
+  const byItemId: Record<string, (typeof blocks)[number]> = {};
+  for (const b of blocks) {
+    const itemId = itemIdFor(b.name);
+    if (itemId) byItemId[itemId] ??= b;
+  }
+  return byItemId;
+});
+
 /** The site item for a Minecraft item id (e.g. "minecraft:clay_ball"), if the site lists it. */
 export async function findBlockByItemId(itemId: string) {
   const wanted = itemId.includes(":") ? itemId : `minecraft:${itemId}`;
-  const blocks = await db.select().from(block).where(isNull(block.advancementId)).orderBy(asc(block.createdAt));
-  return blocks.find((b) => itemIdFor(b.name) === wanted) ?? null;
+  const blocks = await getBlocksByItemId();
+  return Object.hasOwn(blocks, wanted) ? blocks[wanted] : null;
 }
 
 /** The site board for an advancement id, e.g. "minecraft:story/mine_diamond" or "all:1.16". */
@@ -111,7 +127,7 @@ const TOP_TIMES = 10;
  * Every site item with its in-game id, run counts, world record and best times per seed type.
  * Advancements are listed apart, so versions of the mod from before them still get only items.
  */
-export async function listItemsForMod(origin: string) {
+export const listItemsForMod = cached("mod-items", async (origin: string) => {
   const [blocks, records] = await Promise.all([
     db.select({ id: block.id, name: block.name, category: block.category, advancementId: block.advancementId }).from(block).orderBy(asc(block.name)),
     db.all<{
@@ -171,7 +187,7 @@ export async function listItemsForMod(origin: string) {
     };
   });
   return { items: entries.filter((b) => !b.advancementId), advancements: entries.filter((b) => b.advancementId) };
-}
+});
 
 /** The ranked leaderboard (fastest first) and the newest runs for one item or advancement and seed type. */
 export async function getLeaderboardForMod(
@@ -218,7 +234,7 @@ export async function getLeaderboardForMod(
 }
 
 /** The newest verified runs across every item and advancement. */
-export async function getRecentRunsForMod(origin: string, limit: number, seedType?: SeedType) {
+export const getRecentRunsForMod = cached("mod-recent", async (origin: string, limit: number, seedType?: SeedType) => {
   const rows = await db
     .select({ ...runFields, blockId: block.id, blockName: block.name, advancementId: block.advancementId })
     .from(run)
@@ -231,7 +247,7 @@ export async function getRecentRunsForMod(origin: string, limit: number, seedTyp
     ...toApiRun(origin, r),
     item: { id: r.blockId, name: r.blockName, ...gameIds({ name: r.blockName, advancementId: r.advancementId }) },
   }));
-}
+});
 
 // ---------- Request helpers ----------
 
@@ -244,7 +260,10 @@ export function parseLimit(value: string | null, fallback: number, max: number) 
   return Number.isFinite(n) && n >= 1 ? Math.min(Math.floor(n), max) : fallback;
 }
 
-/** JSON with a short shared cache, so many players opening the same board don't each hit the database. */
+/**
+ * JSON the mod and browsers may keep for a moment. Cloudflare doesn't keep it for other players: a
+ * Worker runs on every request, so what saves database reads is src/lib/query-cache.ts.
+ */
 export function apiJson(body: unknown, init?: { status?: number; maxAge?: number }) {
   const maxAge = init?.maxAge ?? 30;
   return Response.json(body, {

@@ -106,7 +106,7 @@ scripts/          seed, make-admin, import-base44
 drizzle/          SQL migrations
 ```
 
-Pages read the session or the URL, so every page renders on request, with its data inside a `<Suspense>` boundary so the page streams. Mutations call `revalidatePath("/", "layout")`.
+Pages read the session or the URL, so every page renders on request, with its data inside a `<Suspense>` boundary so the page streams. Mutations call `refreshSite()` in `src/app/actions.ts`, which refreshes every page and clears the [query cache](#notes).
 
 ## Public API (for the Minecraft mod)
 
@@ -139,7 +139,7 @@ The site runs as a Cloudflare Worker named `blockspeedrun`, built by [`@opennext
 | Static files (`/_next/static`, `/sprites`) | Workers static assets |
 | Database | Turso (libSQL). Workers have no disk, so `file:` databases don't work there |
 | Uploads | R2 bucket `blockspeedrun-uploads` |
-| Next.js page cache | R2 bucket `blockspeedrun-opennext-cache` |
+| Next.js page cache and query cache | R2 bucket `blockspeedrun-opennext-cache` |
 
 ### One-time setup
 
@@ -191,6 +191,8 @@ Don't run `npm run deploy` as well: the next push to `main` replaces whatever it
 
 ### Notes
 
+- **Query cache** (`src/lib/query-cache.ts`). Turso bills every row a query scans, and the free plan blocks the database once a month's 500 million are used, which takes the site down. So heavy queries that are the same for everyone (item lists, player rankings, the feed, the mod's item list) are wrapped in `cached()`, which keeps their results in the `blockspeedrun-opennext-cache` bucket under `queries/`. Changes made on the site clear it straight away. Changes made by a script or in Turso's dashboard show up within an hour, or after the next deploy. Nothing is cached under `npm run dev`.
+- **Links** use `src/components/link.tsx`, never `next/link` directly: it turns off prefetching, which made each visit request every page linked on screen.
 - **Plan.** The Worker fits the free plan's 3 MB size limit, but only just (about 2.7 MB compressed, of which the share-image renderer is about 0.8 MB). The free plan's 10 ms of CPU time per request isn't enough, though: pages often take 50 to 250 ms, and Cloudflare stops some of them with "Error 1102: Worker exceeded resource limits". The site needs Workers Paid ($5 a month).
 - **Cache Components is off** (`next.config.ts`): the adapter doesn't support it yet, and pages came out stuck on their loading placeholders. Every page renders on request instead. Turn it back on, with `partialPrefetching: true`, once [opennextjs-cloudflare#1318](https://github.com/opennextjs/opennextjs-cloudflare/pull/1318) ships.
 - **The legacy redirects in `src/proxy.ts`** run on the adapter's experimental Node.js middleware support. They worked in the local preview; check `/Feed` and `/BlockLeaderboard?id=…` after each adapter upgrade.

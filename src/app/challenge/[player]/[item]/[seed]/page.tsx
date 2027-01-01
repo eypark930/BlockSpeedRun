@@ -1,6 +1,6 @@
 import { ChevronRight, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { BlockImage } from "@/components/block-image";

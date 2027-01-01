@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { BellCurve, type CurveScale } from "@/components/compare-curve";
 import { displayName } from "@/lib/session";
 import { formatTime } from "@/lib/time";

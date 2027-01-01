@@ -2,7 +2,7 @@
 
 /* eslint-disable @next/next/no-img-element -- pixel-art item icons */
 import { ArrowRight, Box, Dices, X } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useRef, useState } from "react";
 import { getSpinBlocks } from "@/app/actions";
 

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { SeedType } from "@/db/schema";
 
 export function parseSeedType(value: string | string[] | undefined): SeedType {

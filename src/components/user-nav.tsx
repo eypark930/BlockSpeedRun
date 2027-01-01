@@ -1,5 +1,5 @@
 import { Plus, Settings, Shield } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/link";
 import type { NotificationType } from "@/db/schema";
 import { getNotifications } from "@/lib/queries";
 import { displayName, getCurrentUser } from "@/lib/session";
